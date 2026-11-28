@@ -23,7 +23,7 @@ public class ModeratorScreen extends Screen {
             if (this.client != null && this.client.player != null) {
                 this.client.player.networkHandler.sendChatCommand("kick " + targetPlayerName);
             }
-            this.close();
+            this.onClose();
         }).dimensions(centerX - 100, startY, 200, 20).build());
 
         // Кнопка "Скриншот"
