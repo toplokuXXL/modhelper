@@ -12,8 +12,6 @@ public class ModeratorScreen extends Screen {
         super(Text.literal("Модерация: " + targetPlayerName));
         this.targetPlayerName = targetPlayerName;
     }
-
-    @Override
     protected void init() {
         int centerX = this.width / 2;
         int startY = this.height / 4;
@@ -23,7 +21,7 @@ public class ModeratorScreen extends Screen {
             if (this.client != null && this.client.player != null) {
                 this.client.player.networkHandler.sendChatCommand("kick " + targetPlayerName);
             }
-            this.onClose();
+          import net.minecraft.client.MinecraftClient;
         }).dimensions(centerX - 100, startY, 200, 20).build());
 
         // Кнопка "Скриншот"
