@@ -15,14 +15,8 @@ public class ModeratorMainScreen extends Screen {
         int centerX = this.width / 2;
         int startY = this.height / 4;
 
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Список игроков"), button -> {
-            if (this.client != null && this.client.player != null) {
-                this.client.player.sendMessage(Text.literal("Меню игроков в разработке"), false);
-            }
-        }).dimensions(centerX - 100, startY, 200, 20).build());
-
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Закрыть"), button -> {
             MinecraftClient.getInstance().setScreen(null);
-        }).dimensions(centerX - 100, startY + 40, 200, 20).build());
+        }).dimensions(centerX - 100, startY, 200, 20).build());
     }
 }
