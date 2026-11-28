@@ -1,8 +1,24 @@
-  "entrypoints": {
-    "main": [
-      "com.example.TemplateMod"
-    ],
-    "client": [
-      "com.example.TemplateModClient"
-    ]
-  },
+{
+	"schemaVersion": 1,
+	"id": "template-mod",
+	"version": "${version}",
+	"name": "ModHelper",
+	"description": "Moderator helper GUI",
+	"authors": [
+		"toplokuXXL"
+	],
+	"license": "CC0-1.0",
+	"icon": "assets/template-mod/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.example.TemplateMod"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
