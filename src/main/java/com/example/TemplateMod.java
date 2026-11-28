@@ -61,18 +61,15 @@ public class TemplateMod implements ModInitializer {
             }
         });
     }
-
     public static class ModActionScreen extends Screen {
         private String targetName;
         private String searchQuery = "";
-        private boolean warnMode = false;
+        private int mode = 0; // 0 = главное, 1 = правила игры (3.1-3.8), 2 = правила чата (4.1-4.6)
         private EditBox searchField;
-        private EditBox daysField;
-        private EditBox reasonField;
         private int scrollOffset = 0;
 
         public ModActionScreen(String initialTarget) {
-            super(Component.literal("ModHelper Visuals"));
+            super(Component.literal("PvPCult ModHelper"));
             this.targetName = initialTarget;
         }
 
@@ -96,8 +93,8 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void init() {
             this.clearWidgets();
-            int totalWidth = 320;
-            int totalHeight = 180;
+            int totalWidth = 350;
+            int totalHeight = 205;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
 
@@ -114,8 +111,8 @@ public class TemplateMod implements ModInitializer {
         }
 
         private void rebuildPlayerButtons() {
-            int totalWidth = 320;
-            int totalHeight = 180;
+            int totalWidth = 350;
+            int totalHeight = 205;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
             this.clearWidgets();
@@ -124,7 +121,7 @@ public class TemplateMod implements ModInitializer {
         }
         private void rebuildAllButtons(int left, int top) {
             List<String> players = getFilteredPlayers();
-            int maxVisible = 6;
+            int maxVisible = 7;
             if (scrollOffset > Math.max(0, players.size() - maxVisible)) {
                 scrollOffset = Math.max(0, players.size() - maxVisible);
             }
@@ -146,68 +143,169 @@ public class TemplateMod implements ModInitializer {
                 ));
             }
 
-            int rightX = left + 124;
-            int btnWidth = 186;
+            int rightX = left + 122;
+            int btnWidth = 218;
+            int halfW = 107;
 
-            if (!warnMode) {
+            if (mode == 0) {
                 this.addRenderableWidget(new VisualButton(
-                        rightX, top + 36, btnWidth, 25,
+                        rightX, top + 32, btnWidth, 25,
                         "§c⚡ Вызвать на СС (/ss)",
                         0xFF2A1820, 0xFF4A2030,
                         btn -> sendCommand("ss " + targetName)
                 ));
 
                 this.addRenderableWidget(new VisualButton(
-                        rightX, top + 68, btnWidth, 25,
+                        rightX, top + 63, btnWidth, 25,
                         "§b👁 Следить (/spec)",
                         0xFF162636, 0xFF1F3B54,
                         btn -> sendCommand("spec " + targetName)
                 ));
 
                 this.addRenderableWidget(new VisualButton(
-                        rightX, top + 100, btnWidth, 25,
-                        "§e⚠ Выдать Warn (/warn)",
-                        0xFF2E2616, 0xFF4D3E1E,
+                        rightX, top + 94, btnWidth, 25,
+                        "§4⛔ Наказания игры (3.1–3.8)",
+                        0xFF331818, 0xFF522222,
                         btn -> {
-                            this.warnMode = true;
+                            this.mode = 1;
                             this.rebuildPlayerButtons();
                         }
                 ));
 
                 this.addRenderableWidget(new VisualButton(
-                        rightX, top + 138, btnWidth, 22,
-                        "§7Режим наблюдателя (/spec)",
-                        0xFF1C1C26, 0xFF2A2A38,
-                        btn -> sendCommand("spec")
-                ));
-            } else {
-                daysField = new EditBox(this.font, rightX, top + 38, btnWidth, 20, Component.literal("Дни"));
-                daysField.setHint(Component.literal("Срок (напр: 7d или 7)"));
-                this.addRenderableWidget(daysField);
-
-                reasonField = new EditBox(this.font, rightX, top + 68, btnWidth, 20, Component.literal("Причина"));
-                reasonField.setHint(Component.literal("Причина варна..."));
-                this.addRenderableWidget(reasonField);
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 100, 120, 24,
-                        "§a✔ Выдать Warn",
-                        0xFF163322, 0xFF1E4D32,
+                        rightX, top + 125, btnWidth, 25,
+                        "§6🔇 Муты чата (4.1–4.6)",
+                        0xFF261C33, 0xFF3C2B52,
                         btn -> {
-                            String days = daysField.getValue().trim();
-                            String reason = reasonField.getValue().trim();
-                            if (!days.isEmpty() && !reason.isEmpty()) {
-                                sendCommand("warn " + targetName + " " + days + " " + reason);
-                            }
+                            this.mode = 2;
+                            this.rebuildPlayerButtons();
                         }
                 ));
 
                 this.addRenderableWidget(new VisualButton(
-                        rightX + 126, top + 100, 60, 24,
-                        "Назад",
+                        rightX, top + 166, btnWidth, 24,
+                        "§7Режим наблюдателя (/spec)",
+                        0xFF1C1C26, 0xFF2A2A38,
+                        btn -> sendCommand("spec")
+                ));
+            } else if (mode == 1) {
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 28, halfW, 20,
+                        "§c3.1 Читы (30d)",
+                        0xFF331818, 0xFF522222,
+                        btn -> sendCommand("ban " + targetName + " 30d 3.1 Стороннее ПО")
+                ));
+                this.addRenderableWidget(new VisualButton(
+                        rightX + halfW + 4, top + 28, halfW, 20,
+                        "§c3.1 Призн. (20d)",
+                        0xFF331818, 0xFF522222,
+                        btn -> sendCommand("ban " + targetName + " 20d 3.1 Признание")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 52, halfW, 20,
+                        "§c3.2 Обход (60d)",
+                        0xFF331818, 0xFF522222,
+                        btn -> sendCommand("ban " + targetName + " 60d 3.2 Обход блокировки")
+                ));
+                this.addRenderableWidget(new VisualButton(
+                        rightX + halfW + 4, top + 52, halfW, 20,
+                        "§c3.8 Мобилка (30d)",
+                        0xFF331818, 0xFF522222,
+                        btn -> sendCommand("ban " + targetName + " 30d 3.8 Игра с мобильного устройства")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 76, halfW, 20,
+                        "§e3.5 Накрут (1h)",
+                        0xFF2E2616, 0xFF4D3E1E,
+                        btn -> sendCommand("ban " + targetName + " 1h 3.5 Накрутка статистики")
+                ));
+                this.addRenderableWidget(new VisualButton(
+                        rightX + halfW + 4, top + 76, halfW, 20,
+                        "§e3.5 Накрут (1d)",
+                        0xFF2E2616, 0xFF4D3E1E,
+                        btn -> sendCommand("ban " + targetName + " 1d 3.5 Накрутка статистики")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 104, halfW, 20,
+                        "§e3.6 Варн (1 шаг)",
+                        0xFF2E2616, 0xFF4D3E1E,
+                        btn -> sendCommand("warn " + targetName + " 3.6 Помеха PvP")
+                ));
+                this.addRenderableWidget(new VisualButton(
+                        rightX + halfW + 4, top + 104, halfW, 20,
+                        "§e3.6 Кик (2 шаг)",
+                        0xFF2E2616, 0xFF4D3E1E,
+                        btn -> sendCommand("kick " + targetName + " 3.6 Помеха PvP")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 128, halfW, 20,
+                        "§c3.6 Бан 15m (3)",
+                        0xFF331818, 0xFF522222,
+                        btn -> sendCommand("ban " + targetName + " 15m 3.6 Помеха PvP")
+                ));
+                this.addRenderableWidget(new VisualButton(
+                        rightX + halfW + 4, top + 128, halfW, 20,
+                        "§c3.6 Бан 30m (4)",
+                        0xFF331818, 0xFF522222,
+                        btn -> sendCommand("ban " + targetName + " 30m 3.6 Помеха PvP (повтор)")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 166, btnWidth, 24,
+                        "Назад в меню",
                         0xFF252530, 0xFF353545,
                         btn -> {
-                            this.warnMode = false;
+                            this.mode = 0;
+                            this.rebuildPlayerButtons();
+                        }
+                ));
+            }
+            else if (mode == 2) {
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 28, btnWidth, 21,
+                        "§64.1 Реклама (30m)",
+                        0xFF261C33, 0xFF3C2B52,
+                        btn -> sendCommand("mute " + targetName + " 30m 4.1 Реклама")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 53, btnWidth, 21,
+                        "§64.2 Розжиг / Оск. родных (30m)",
+                        0xFF261C33, 0xFF3C2B52,
+                        btn -> sendCommand("mute " + targetName + " 30m 4.2 Розжиг / оск. родных")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 78, btnWidth, 21,
+                        "§64.4 Флуд / Спам (15m)",
+                        0xFF261C33, 0xFF3C2B52,
+                        btn -> sendCommand("mute " + targetName + " 15m 4.4 Флуд/спам")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 103, btnWidth, 21,
+                        "§64.5 Оск. администрации (30m)",
+                        0xFF261C33, 0xFF3C2B52,
+                        btn -> sendCommand("mute " + targetName + " 30m 4.5 Оск. администрации/сервера")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 128, btnWidth, 21,
+                        "§64.6 Войс-чат (15m)",
+                        0xFF261C33, 0xFF3C2B52,
+                        btn -> sendCommand("mute " + targetName + " 15m 4.6 Злоупотребление войс-чатом")
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 166, btnWidth, 24,
+                        "Назад в меню",
+                        0xFF252530, 0xFF353545,
+                        btn -> {
+                            this.mode = 0;
                             this.rebuildPlayerButtons();
                         }
                 ));
@@ -225,8 +323,8 @@ public class TemplateMod implements ModInitializer {
         @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
             List<String> players = getFilteredPlayers();
-            if (players.size() > 6) {
-                if (scrollY < 0 && scrollOffset < players.size() - 6) {
+            if (players.size() > 7) {
+                if (scrollY < 0 && scrollOffset < players.size() - 7) {
                     scrollOffset++;
                     this.rebuildPlayerButtons();
                 } else if (scrollY > 0 && scrollOffset > 0) {
@@ -241,18 +339,18 @@ public class TemplateMod implements ModInitializer {
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             graphics.fill(0, 0, this.width, this.height, 0x8808080C);
 
-            int totalWidth = 320;
-            int totalHeight = 180;
+            int totalWidth = 350;
+            int totalHeight = 205;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
 
             graphics.fill(left, top, left + totalWidth, top + totalHeight, 0xE6111118);
             graphics.fill(left, top, left + totalWidth, top + 2, 0xFF7C4DFF);
             graphics.renderOutline(left, top, totalWidth, totalHeight, 0xFF2D2D3D);
-            graphics.fill(left + 116, top + 6, left + 117, top + totalHeight - 6, 0xFF262636);
+            graphics.fill(left + 115, top + 6, left + 116, top + totalHeight - 6, 0xFF262636);
 
             graphics.drawString(this.font, Component.literal("§7Игроки онлайн"), left + 10, top + 10, 0xFFAAAAAA, false);
-            graphics.drawString(this.font, Component.literal("§7Цель: §f§l" + targetName), left + 124, top + 10, 0xFFFFFFFF, false);
+            graphics.drawString(this.font, Component.literal("§7Цель: §f§l" + targetName), left + 122, top + 10, 0xFFFFFFFF, false);
 
             super.render(graphics, mouseX, mouseY, delta);
         }
