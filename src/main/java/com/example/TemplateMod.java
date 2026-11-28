@@ -1,42 +1,20 @@
 package com.example;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.util.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-public class ModeratorScreen extends Screen {
-    private final String targetPlayerName;
+public class TemplateMod implements ModInitializer {
+    public static final String MOD_ID = "template-mod";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public ModeratorScreen(String targetPlayerName) {
-        super(Text.literal("Модерация: " + targetPlayerName));
-        this.targetPlayerName = targetPlayerName;
+    @Override
+    public void onInitialize() {
+        LOGGER.info("Привет, мир тканей!");
     }
 
-    protected void init() {
-        int centerX = this.width / 2;
-        int startY = this.height / 4;
-
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Кикнуть"), button -> {
-            if (this.client != null && this.client.player != null) {
-                this.client.player.networkHandler.sendChatCommand("kick " + targetPlayerName);
-            }
-            MinecraftClient.getInstance().setScreen(null);
-        }).dimensions(centerX - 100, startY, 200, 20).build());
-
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Сделать скриншот"), button -> {
-            MinecraftClient.getInstance().setScreen(null);
-        }).dimensions(centerX - 100, startY + 30, 200, 20).build());
-
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Отмена"), button -> {
-            MinecraftClient.getInstance().setScreen(null);
-        }).dimensions(centerX - 100, startY + 60, 200, 20).build());
-    }
-
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, 0xFFFFFF);
-        super.render(context, mouseX, mouseY, delta);
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 }
