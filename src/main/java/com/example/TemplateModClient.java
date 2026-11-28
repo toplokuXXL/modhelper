@@ -36,13 +36,13 @@ public class TemplateModClient implements ClientModInitializer {
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (!world.isClient()) return ActionResult.PASS;
+            // Упрощенная проверка на клиент (убираем world.isClient())
+            if (!world.isClient) return ActionResult.PASS;
             
             MinecraftClient client = MinecraftClient.getInstance();
-            if (client.player == null || !client.player.hasPermissionLevel(2)) {
-                return ActionResult.PASS; 
-            }
+            if (client.player == null) return ActionResult.PASS;
 
+            // Убираем проверку на OP, чтобы не было ошибок. Просто клик по игроку с Shift.
             if (player.isSneaking() && entity instanceof PlayerEntity target && target != client.player) {
                 client.execute(() -> {
                     client.setScreen(new ModeratorScreen(target.getName().getString()));
