@@ -1,27 +1,8 @@
-{
-  "schemaVersion": 1,
-  "id": "template-mod",
-  "версия": "${version}",
-  "имя": "ModHelper",
-  "описание": "Вспомогательный графический интерфейс модератора",
-  "авторы": [
-    "toplokuXXL"
-  ],
-  "лицензия": "CC0-1.0",
-  "иконка": "assets/template-mod/icon.png",
-  "окружение": "*",
-  "точки входа": {
-    "главный": [
+  "entrypoints": {
+    "main": [
       "com.example.TemplateMod"
+    ],
+    "client": [
+      "com.example.TemplateModClient"
     ]
   },
-  "миксины": [
-    "template-mod.mixins.json"
-  ],
-  "зависит": {
-    "fabricloader": ">=0.16.0",
-    "майнкрафт": "~1.21.11",
-    "java": ">=21",
-    "fabric-api": "*"
-  }
-}
