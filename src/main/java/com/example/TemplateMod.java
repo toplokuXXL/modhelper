@@ -14,7 +14,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
@@ -27,15 +26,11 @@ public class TemplateMod implements ModInitializer {
     public void onInitialize() {
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) return;
 
-        KeyMapping.Category modCategory = KeyMapping.Category.register(
-                ResourceLocation.fromNamespaceAndPath("template-mod", "main")
-        );
-
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "Открыть меню модератора",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
-                modCategory
+                KeyMapping.Category.MISC
         ));
 
         // 1. Открытие по Shift + ЛКМ на игрока
