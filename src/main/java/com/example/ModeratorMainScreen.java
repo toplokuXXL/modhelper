@@ -23,7 +23,7 @@ public class ModeratorMainScreen extends Screen {
         }).dimensions(centerX - 100, startY, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Закрыть"), button -> {
-            this.onClose();
+           MinecraftClient.getInstance().setScreen(null);
         }).dimensions(centerX - 100, startY + 40, 200, 20).build());
     }
 
