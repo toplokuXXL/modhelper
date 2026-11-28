@@ -41,7 +41,6 @@ public class TemplateMod implements ModInitializer {
     public static int themeIndex = 0; // 0 = Royal Blue, 1 = Crimson, 2 = Emerald
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
-    // Координаты и размеры HUD-капсулы
     public static int hudX = 6;
     public static int hudY = 6;
     private static int hudW = 190;
@@ -123,7 +122,6 @@ public class TemplateMod implements ModInitializer {
             }
         });
 
-        // Перетаскивание HUD мышкой при открытом чате
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof ChatScreen)) return;
 
@@ -141,14 +139,14 @@ public class TemplateMod implements ModInitializer {
                 return true;
             });
 
-            ScreenMouseEvents.afterMouseDrag(screen).register((scr, click, dragX, dragY) -> {
+            ScreenMouseEvents.afterMouseDrag(screen).register((scr, click, dragX, dragY, consumed) -> {
                 if (draggingHud && click.button() == 0) {
                     hudX = (int) Math.max(2, Math.min(scaledWidth - hudW - 2, click.x() - dragOffsetX));
                     hudY = (int) Math.max(2, Math.min(scaledHeight - hudH - 2, click.y() - dragOffsetY));
                 }
             });
 
-            ScreenMouseEvents.afterMouseRelease(screen).register((scr, click) -> {
+            ScreenMouseEvents.afterMouseRelease(screen).register((scr, click, consumed) -> {
                 if (draggingHud && click.button() == 0) {
                     draggingHud = false;
                     saveConfig();
@@ -156,7 +154,6 @@ public class TemplateMod implements ModInitializer {
             });
         });
 
-        // Отрисовка HUD-капсулы (в обычной игре и поверх открытого чата)
         HudRenderCallback.EVENT.register((graphics, tickCounter) -> renderHudPill(graphics, false));
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof ChatScreen) {
