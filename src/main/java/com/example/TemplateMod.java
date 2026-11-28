@@ -49,6 +49,27 @@ public class TemplateMod implements ModInitializer {
     private static double dragOffsetX = 0;
     private static double dragOffsetY = 0;
 
+    private static final int[][] CUSTOM_SKIN_HEAD = {
+            {0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA},
+            {0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA},
+            {0xFFFFFFFF, 0xFFFFFFFF, 0xFFF2D6CE, 0xFFF7E2DC, 0xFFF7E2DC, 0xFFF2D6CE, 0xFFFFFFFF, 0xFFFFFFFF},
+            {0xFFF7F7FA, 0xFFF2D6CE, 0xFFF7E2DC, 0xFFF7E2DC, 0xFFF7E2DC, 0xFFF7E2DC, 0xFFF2D6CE, 0xFFF7F7FA},
+            {0xFFF2D6CE, 0xFF3A2828, 0xFF1E1414, 0xFFF7E2DC, 0xFFF7E2DC, 0xFF1E1414, 0xFF3A2828, 0xFFF2D6CE},
+            {0xFFF2D6CE, 0xFFFFFFFF, 0xFF2B1D1D, 0xFFF7E2DC, 0xFFF7E2DC, 0xFF2B1D1D, 0xFFFFFFFF, 0xFFF2D6CE},
+            {0xFFE8C4BA, 0xFFF2D6CE, 0xFFF7E2DC, 0xFFE5B8AE, 0xFFE5B8AE, 0xFFF7E2DC, 0xFFF2D6CE, 0xFFE8C4BA},
+            {0xFFE0B8AE, 0xFFE8C4BA, 0xFFF2D6CE, 0xFFF2D6CE, 0xFFF2D6CE, 0xFFF2D6CE, 0xFFE8C4BA, 0xFFE0B8AE}
+    };
+
+    public static void drawCustomHead(GuiGraphics g, int x, int y, int size) {
+        int step = Math.max(1, size / 8);
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+                g.fill(x + col * step, y + row * step, x + (col + 1) * step, y + (row + 1) * step, CUSTOM_SKIN_HEAD[row][col]);
+            }
+        }
+        g.renderOutline(x - 1, y - 1, step * 8 + 2, step * 8 + 2, 0x88000000);
+    }
+
     public static int getAccentColor() {
         return switch (themeIndex) {
             case 1 -> 0xFFE53935;
@@ -87,7 +108,6 @@ public class TemplateMod implements ModInitializer {
         } catch (Exception ignored) {
         }
     }
-
     @Override
     public void onInitialize() {
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) return;
@@ -182,9 +202,15 @@ public class TemplateMod implements ModInitializer {
         }
         String time = LocalTime.now().format(TIME_FMT);
 
-        String text = "§8•  §f" + nick + "  §8•  §7🖥 §f" + fps + "fps  §8•  §7📶 §f" + ping + "ms  §8•  §7🕒 §f" + time;
-        int textW = mc.font.width(text);
-        hudW = textW + 26;
+        String fpsStr = fps + "fps";
+        String pingStr = ping + "ms";
+
+        int nickW = mc.font.width(nick);
+        int fpsW = mc.font.width(fpsStr);
+        int pingW = mc.font.width(pingStr);
+        int timeW = mc.font.width(time);
+
+        hudW = 22 + nickW + 14 + 11 + fpsW + 14 + 10 + pingW + 14 + 10 + timeW + 8;
         hudH = 18;
 
         int screenW = mc.getWindow().getGuiScaledWidth();
@@ -192,10 +218,45 @@ public class TemplateMod implements ModInitializer {
         hudX = Math.max(2, Math.min(screenW - hudW - 2, hudX));
         hudY = Math.max(2, Math.min(screenH - hudH - 2, hudY));
 
-        drawRoundedRect(graphics, hudX, hudY, hudW, hudH, 6, 0xE2111116);
-        drawRoundedOutline(graphics, hudX, hudY, hudW, hudH, 6, inChat ? getAccentColor() : 0xFF1F1F28);
-        graphics.drawString(mc.font, Component.literal("❖"), hudX + 6, hudY + 5, getAccentColor(), false);
-        graphics.drawString(mc.font, Component.literal(text), hudX + 17, hudY + 5, 0xFFFFFFFF, false);
+        drawRoundedRect(graphics, hudX, hudY, hudW, hudH, 4, 0xEA0D0D12);
+        drawRoundedOutline(graphics, hudX, hudY, hudW, hudH, 4, inChat ? getAccentColor() : 0xFF1F1F29);
+
+        int cx = hudX + 6;
+        int cy = hudY + 5;
+
+        drawCustomHead(graphics, cx, cy, 8);
+        cx += 13;
+        graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+        cx += 8;
+
+        graphics.drawString(mc.font, Component.literal(nick), cx, cy, 0xFFFFFFFF, false);
+        cx += nickW + 5;
+        graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+        cx += 9;
+
+        graphics.renderOutline(cx, cy + 1, 8, 6, 0xFF9EA4B8);
+        graphics.fill(cx + 3, cy + 7, cx + 5, cy + 8, 0xFF9EA4B8);
+        graphics.fill(cx + 2, cy + 8, cx + 6, cy + 9, 0xFF9EA4B8);
+        cx += 11;
+        graphics.drawString(mc.font, Component.literal(fpsStr), cx, cy, 0xFFFFFFFF, false);
+        cx += fpsW + 5;
+        graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+        cx += 9;
+
+        graphics.fill(cx, cy + 6, cx + 2, cy + 8, 0xFF9EA4B8);
+        graphics.fill(cx + 3, cy + 4, cx + 5, cy + 8, 0xFF9EA4B8);
+        graphics.fill(cx + 6, cy + 2, cx + 8, cy + 8, 0xFF9EA4B8);
+        cx += 11;
+        graphics.drawString(mc.font, Component.literal(pingStr), cx, cy, 0xFFFFFFFF, false);
+        cx += pingW + 5;
+        graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+        cx += 9;
+
+        graphics.renderOutline(cx, cy + 1, 7, 7, 0xFF9EA4B8);
+        graphics.fill(cx + 3, cy + 2, cx + 4, cy + 5, 0xFF9EA4B8);
+        graphics.fill(cx + 3, cy + 4, cx + 6, cy + 5, 0xFF9EA4B8);
+        cx += 10;
+        graphics.drawString(mc.font, Component.literal(time), cx, cy, 0xFFFFFFFF, false);
     }
     public static class ModActionScreen extends Screen {
         private String targetName;
@@ -280,6 +341,7 @@ public class TemplateMod implements ModInitializer {
                         }
                 ));
             }
+
             int rightX = left + 126;
             int btnWidth = 194;
             int halfW = 95;
@@ -305,7 +367,6 @@ public class TemplateMod implements ModInitializer {
                         this.rebuildPlayerButtons();
                     }
             ));
-
             if (mode == 0) {
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 35, btnWidth, 22,
@@ -386,6 +447,7 @@ public class TemplateMod implements ModInitializer {
                         0xFF1A1814, 0xFF26231C, 0xFFFFB300,
                         btn -> sendCommand("ban " + targetName + " 1d 3.5")
                 ));
+
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 101, halfW, 18,
                         "§e3.6 Варн 1w (1)",
@@ -504,15 +566,15 @@ public class TemplateMod implements ModInitializer {
 
             int accent = getAccentColor();
 
-            drawRoundedRect(graphics, left, top, totalWidth, totalHeight, 7, 0xEE0F0F14);
-            drawRoundedOutline(graphics, left, top, totalWidth, totalHeight, 7, 0xFF1F1F29);
+            drawRoundedRect(graphics, left, top, totalWidth, totalHeight, 5, 0xF00D0D12);
+            drawRoundedOutline(graphics, left, top, totalWidth, totalHeight, 5, 0xFF1F1F29);
 
-            drawRoundedRect(graphics, left + 5, top + 5, 114, totalHeight - 10, 5, 0xAA13131A);
-            drawRoundedRect(graphics, left + 122, top + 5, totalWidth - 127, totalHeight - 10, 5, 0xAA13131A);
+            drawRoundedRect(graphics, left + 5, top + 5, 114, totalHeight - 10, 4, 0xAA13131A);
+            drawRoundedRect(graphics, left + 122, top + 5, totalWidth - 127, totalHeight - 10, 4, 0xAA13131A);
 
             List<PlayerInfo> players = getFilteredPlayerInfos();
-            graphics.drawString(this.font, Component.literal("❖"), left + 10, top + 11, accent, false);
-            graphics.drawString(this.font, Component.literal("§fToploku §8• §7" + players.size()), left + 20, top + 11, 0xFFFFFFFF, false);
+            drawCustomHead(graphics, left + 10, top + 10, 8);
+            graphics.drawString(this.font, Component.literal("§fToploku §8• §7" + players.size()), left + 22, top + 10, 0xFFFFFFFF, false);
 
             if (players.size() > 7) {
                 int trackH = 136;
@@ -551,7 +613,8 @@ public class TemplateMod implements ModInitializer {
         g.fill(x, y + r, x + r, y + h - r, color);
         g.fill(x + w - r, y + r, x + w, y + h - r, color);
         for (int i = 0; i < r; i++) {
-            int dx = (int) Math.round(r - Math.sqrt(r * r - (r - i) * (r - i)));
+            double dy = r - i - 0.5;
+            int dx = (int) Math.floor(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
             g.fill(x + dx, y + i, x + w - dx, y + i + 1, color);
             g.fill(x + dx, y + h - 1 - i, x + w - dx, y + h - i, color);
         }
@@ -563,7 +626,8 @@ public class TemplateMod implements ModInitializer {
         g.fill(x, y + r, x + 1, y + h - r, color);
         g.fill(x + w - 1, y + r, x + w, y + h - r, color);
         for (int i = 0; i < r; i++) {
-            int dx = (int) Math.round(r - Math.sqrt(r * r - (r - i) * (r - i)));
+            double dy = r - i - 0.5;
+            int dx = (int) Math.floor(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
             g.fill(x + dx, y + i, x + dx + 1, y + i + 1, color);
             g.fill(x + w - 1 - dx, y + i, x + w - dx, y + i + 1, color);
             g.fill(x + dx, y + h - 1 - i, x + dx + 1, y + h - i, color);
@@ -588,8 +652,8 @@ public class TemplateMod implements ModInitializer {
             int bg = selected ? ((0x88 << 24) | (accent & 0x00FFFFFF)) : (hovered ? 0xFF1D1D26 : 0xFF14141B);
             int border = selected ? accent : (hovered ? 0xFF2B2B38 : 0xFF1D1D26);
 
-            drawRoundedRect(graphics, this.getX(), this.getY(), this.width, this.height, 4, bg);
-            drawRoundedOutline(graphics, this.getX(), this.getY(), this.width, this.height, 4, border);
+            drawRoundedRect(graphics, this.getX(), this.getY(), this.width, this.height, 3, bg);
+            drawRoundedOutline(graphics, this.getX(), this.getY(), this.width, this.height, 3, border);
 
             PlayerFaceRenderer.draw(graphics, info.getSkin(), this.getX() + 3, this.getY() + 3, 11);
 
@@ -623,8 +687,8 @@ public class TemplateMod implements ModInitializer {
             int color = hovered ? hoverColor : baseColor;
             int borderColor = hovered ? accentColor : 0xFF20202B;
 
-            drawRoundedRect(graphics, this.getX(), this.getY(), this.width, this.height, 4, color);
-            drawRoundedOutline(graphics, this.getX(), this.getY(), this.width, this.height, 4, borderColor);
+            drawRoundedRect(graphics, this.getX(), this.getY(), this.width, this.height, 3, color);
+            drawRoundedOutline(graphics, this.getX(), this.getY(), this.width, this.height, 3, borderColor);
 
             int textX = this.getX() + (this.width - Minecraft.getInstance().font.width(this.getMessage())) / 2;
             int textY = this.getY() + (this.height - 8) / 2;
