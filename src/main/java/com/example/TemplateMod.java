@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 public class TemplateMod implements ModInitializer {
     private static KeyMapping openMenuKey;
     public static boolean showHud = true;
-    public static int themeIndex = 0; // 0 = Violet/Cyan, 1 = Crimson/Gold, 2 = Emerald/Blue
+    public static int themeIndex = 0;
 
     public static int getPrimaryColor() {
         return switch (themeIndex) {
@@ -107,7 +107,7 @@ public class TemplateMod implements ModInitializer {
     public static class ModActionScreen extends Screen {
         private String targetName;
         private String searchQuery = "";
-        private int mode = 0; // 0 = главное, 1 = правила игры (3.1-3.8), 2 = правила чата (4.1-4.6)
+        private int mode = 0;
         private EditBox searchField;
         private int scrollOffset = 0;
         private final long openTime;
@@ -257,64 +257,64 @@ public class TemplateMod implements ModInitializer {
                         rightX, top + 40, halfW, 20,
                         "§c3.1 Читы (30d)",
                         0xFF2B1416, 0xFF451D20, 0xFFFF7675,
-                        btn -> sendCommand("ban " + targetName + " 30d 3.1 Стороннее ПО")
+                        btn -> sendCommand("ban " + targetName + " 30d 3.1")
                 ));
                 this.addRenderableWidget(new VisualButton(
                         rightX + halfW + 4, top + 40, halfW, 20,
                         "§c3.1 Призн. (20d)",
                         0xFF2B1416, 0xFF451D20, 0xFFFF7675,
-                        btn -> sendCommand("ban " + targetName + " 20d 3.1 Признание")
+                        btn -> sendCommand("ban " + targetName + " 20d 3.1")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 64, halfW, 20,
                         "§c3.2 Обход (60d)",
                         0xFF2B1416, 0xFF451D20, 0xFFFF7675,
-                        btn -> sendCommand("ban " + targetName + " 60d 3.2 Обход блокировки")
+                        btn -> sendCommand("ban " + targetName + " 60d 3.2")
                 ));
                 this.addRenderableWidget(new VisualButton(
                         rightX + halfW + 4, top + 64, halfW, 20,
                         "§c3.8 Мобилка (30d)",
                         0xFF2B1416, 0xFF451D20, 0xFFFF7675,
-                        btn -> sendCommand("ban " + targetName + " 30d 3.8 Игра с мобильного устройства")
+                        btn -> sendCommand("ban " + targetName + " 30d 3.8")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 88, halfW, 20,
                         "§e3.5 Накрут (1h)",
                         0xFF292114, 0xFF42341D, 0xFFFDCB6E,
-                        btn -> sendCommand("ban " + targetName + " 1h 3.5 Накрутка статистики")
+                        btn -> sendCommand("ban " + targetName + " 1h 3.5")
                 ));
                 this.addRenderableWidget(new VisualButton(
                         rightX + halfW + 4, top + 88, halfW, 20,
                         "§e3.5 Накрут (1d)",
                         0xFF292114, 0xFF42341D, 0xFFFDCB6E,
-                        btn -> sendCommand("ban " + targetName + " 1d 3.5 Накрутка статистики")
+                        btn -> sendCommand("ban " + targetName + " 1d 3.5")
                 ));
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 116, halfW, 20,
-                        "§e3.6 Варн (1 шаг)",
+                        "§e3.6 Варн 1w (1)",
                         0xFF292114, 0xFF42341D, 0xFFFDCB6E,
-                        btn -> sendCommand("warn " + targetName + " 3.6 Помеха PvP")
+                        btn -> sendCommand("warn " + targetName + " 1w 3.6")
                 ));
                 this.addRenderableWidget(new VisualButton(
                         rightX + halfW + 4, top + 116, halfW, 20,
-                        "§e3.6 Кик (2 шаг)",
+                        "§e3.6 Кик (2)",
                         0xFF292114, 0xFF42341D, 0xFFFDCB6E,
-                        btn -> sendCommand("kick " + targetName + " 3.6 Помеха PvP")
+                        btn -> sendCommand("kick " + targetName + " 3.6")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 140, halfW, 20,
                         "§c3.6 Бан 15m (3)",
                         0xFF2B1416, 0xFF451D20, 0xFFFF7675,
-                        btn -> sendCommand("ban " + targetName + " 15m 3.6 Помеха PvP")
+                        btn -> sendCommand("ban " + targetName + " 15m 3.6")
                 ));
                 this.addRenderableWidget(new VisualButton(
                         rightX + halfW + 4, top + 140, halfW, 20,
                         "§c3.6 Бан 30m (4)",
                         0xFF2B1416, 0xFF451D20, 0xFFFF7675,
-                        btn -> sendCommand("ban " + targetName + " 30m 3.6 Помеха PvP (повтор)")
+                        btn -> sendCommand("ban " + targetName + " 30m 3.6")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
@@ -331,35 +331,35 @@ public class TemplateMod implements ModInitializer {
                         rightX, top + 40, btnWidth, 21,
                         "§d4.1 Реклама (30m)",
                         0xFF21172E, 0xFF34234A, 0xFFA29BFE,
-                        btn -> sendCommand("mute " + targetName + " 30m 4.1 Реклама")
+                        btn -> sendCommand("mute " + targetName + " 30m 4.1")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 65, btnWidth, 21,
                         "§d4.2 Розжиг / Оск. родных (30m)",
                         0xFF21172E, 0xFF34234A, 0xFFA29BFE,
-                        btn -> sendCommand("mute " + targetName + " 30m 4.2 Розжиг / оск. родных")
+                        btn -> sendCommand("mute " + targetName + " 30m 4.2")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 90, btnWidth, 21,
                         "§d4.4 Флуд / Спам (15m)",
                         0xFF21172E, 0xFF34234A, 0xFFA29BFE,
-                        btn -> sendCommand("mute " + targetName + " 15m 4.4 Флуд/спам")
+                        btn -> sendCommand("mute " + targetName + " 15m 4.4")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 115, btnWidth, 21,
                         "§d4.5 Оск. администрации (30m)",
                         0xFF21172E, 0xFF34234A, 0xFFA29BFE,
-                        btn -> sendCommand("mute " + targetName + " 30m 4.5 Оск. администрации/сервера")
+                        btn -> sendCommand("mute " + targetName + " 30m 4.5")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 140, btnWidth, 21,
                         "§d4.6 Войс-чат (15m)",
                         0xFF21172E, 0xFF34234A, 0xFFA29BFE,
-                        btn -> sendCommand("mute " + targetName + " 15m 4.6 Злоупотребление войс-чатом")
+                        btn -> sendCommand("mute " + targetName + " 15m 4.6")
                 ));
 
                 this.addRenderableWidget(new VisualButton(
