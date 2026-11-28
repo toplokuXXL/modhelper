@@ -1,5 +1,6 @@
 package com.example;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -10,6 +11,7 @@ public class ModeratorMainScreen extends Screen {
     public ModeratorMainScreen() {
         super(Text.literal("ModHelper - Главное меню"));
     }
+
     protected void init() {
         int centerX = this.width / 2;
         int startY = this.height / 4;
@@ -21,11 +23,10 @@ public class ModeratorMainScreen extends Screen {
         }).dimensions(centerX - 100, startY, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Закрыть"), button -> {
-           MinecraftClient.getInstance().setScreen(null);
+            MinecraftClient.getInstance().setScreen(null);
         }).dimensions(centerX - 100, startY + 40, 200, 20).build());
     }
 
-    @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         this.renderBackground(context, mouseX, mouseY, delta);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, 0xFFFFFF);
