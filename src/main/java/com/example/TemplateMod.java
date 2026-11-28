@@ -40,11 +40,13 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public class TemplateMod implements ModInitializer {
+    public static final String MOD_TITLE = "ToplokuDLC";
     private static KeyMapping openMenuKey;
     public static boolean showHud = true;
     public static boolean showKeystrokes = true;
     public static boolean showTargetHud = true;
-    public static int themeIndex = 0; // 0 = Violet/Cyan, 1 = Pink/Orange, 2 = Emerald/Blue
+    public static boolean transparentMode = false;
+    public static int themeIndex = 0; // 0=White, 1=Cyan, 2=Violet, 3=Pink, 4=Emerald, 5=Gold, 6=Crimson
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     public static int hudX = 6, hudY = 6, hudW = 190, hudH = 18;
@@ -57,6 +59,16 @@ public class TemplateMod implements ModInitializer {
     private static final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private static final Map<UUID, Long> lastMoveTime = new HashMap<>();
     public static String lastReportLog = "";
+
+    public static final int[] ACCENT_PALETTE = {
+            0xFFFFFFFF, // Белый
+            0xFF38BDF8, // Голубой
+            0xFF8B5CF6, // Фиолетовый
+            0xFFF43F5E, // Розовый
+            0xFF10B981, // Изумрудный
+            0xFFF59E0B, // Золотой
+            0xFFEF4444  // Красный
+    };
 
     private static final int[][] CUSTOM_SKIN_HEAD = {
             {0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA, 0xFFFFFFFF, 0xFFF7F7FA},
@@ -94,18 +106,18 @@ public class TemplateMod implements ModInitializer {
     }
 
     public static int getPulseColor1() {
-        return switch (themeIndex) {
-            case 1 -> 0xFFFF2A85;
-            case 2 -> 0xFF00E676;
-            default -> 0xFF8A2BE2;
-        };
+        return ACCENT_PALETTE[Math.max(0, Math.min(ACCENT_PALETTE.length - 1, themeIndex))];
     }
 
     public static int getPulseColor2() {
         return switch (themeIndex) {
-            case 1 -> 0xFFFF8C00;
-            case 2 -> 0xFF00B0FF;
-            default -> 0xFF00E5FF;
+            case 0 -> 0xFFB8E2FF;
+            case 1 -> 0xFF818CF8;
+            case 2 -> 0xFF38BDF8;
+            case 3 -> 0xFFFB923C;
+            case 4 -> 0xFF34D399;
+            case 5 -> 0xFFFDE047;
+            default -> 0xFFFB7185;
         };
     }
 
@@ -119,7 +131,7 @@ public class TemplateMod implements ModInitializer {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
     private static Path getConfigPath() {
-        return FabricLoader.getInstance().getConfigDir().resolve("toploku.properties");
+        return FabricLoader.getInstance().getConfigDir().resolve("toplokudlc.properties");
     }
 
     public static void loadConfig() {
@@ -138,6 +150,7 @@ public class TemplateMod implements ModInitializer {
                 showHud = Boolean.parseBoolean(props.getProperty("showHud", "true"));
                 showKeystrokes = Boolean.parseBoolean(props.getProperty("showKeystrokes", "true"));
                 showTargetHud = Boolean.parseBoolean(props.getProperty("showTargetHud", "true"));
+                transparentMode = Boolean.parseBoolean(props.getProperty("transparentMode", "false"));
             }
         } catch (Exception ignored) {
         }
@@ -156,7 +169,8 @@ public class TemplateMod implements ModInitializer {
             props.setProperty("showHud", String.valueOf(showHud));
             props.setProperty("showKeystrokes", String.valueOf(showKeystrokes));
             props.setProperty("showTargetHud", String.valueOf(showTargetHud));
-            props.store(Files.newOutputStream(getConfigPath()), "Toploku Pulse Config");
+            props.setProperty("transparentMode", String.valueOf(transparentMode));
+            props.store(Files.newOutputStream(getConfigPath()), "ToplokuDLC System Config");
         } catch (Exception ignored) {
         }
     }
@@ -167,7 +181,7 @@ public class TemplateMod implements ModInitializer {
         loadConfig();
 
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "Открыть меню Toploku",
+                "Открыть меню " + MOD_TITLE,
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_R,
                 KeyMapping.Category.MISC
@@ -275,6 +289,7 @@ public class TemplateMod implements ModInitializer {
 
         int pulseMain = getAnimatedPulseColor(0.0f);
         int pulseAlt = getAnimatedPulseColor(1.5f);
+        int hudBg = transparentMode ? 0xAA0C0C0E : 0xEB0C0C0E;
 
         if (showHud) {
             String nick = mc.player.getName().getString();
@@ -287,27 +302,33 @@ public class TemplateMod implements ModInitializer {
             String time = LocalTime.now().format(TIME_FMT);
             String fpsStr = fps + "fps", pingStr = ping + "ms";
 
+            int titleW = mc.font.width(MOD_TITLE);
             int nickW = mc.font.width(nick);
             int fpsW = mc.font.width(fpsStr);
             int pingW = mc.font.width(pingStr);
             int timeW = mc.font.width(time);
 
-            hudW = 22 + nickW + 14 + 11 + fpsW + 14 + 10 + pingW + 14 + 10 + timeW + 8;
+            hudW = 22 + titleW + 14 + nickW + 14 + 11 + fpsW + 14 + 10 + pingW + 14 + 10 + timeW + 8;
             hudH = 18;
 
-            drawRoundedRect(graphics, hudX - 1, hudY - 1, hudW + 2, hudH + 2, 5, (0x33 << 24) | (pulseMain & 0x00FFFFFF));
-            drawRoundedRect(graphics, hudX, hudY, hudW, hudH, 4, 0xEE0B0B10);
-            drawRoundedOutline(graphics, hudX, hudY, hudW, hudH, 4, inChat ? pulseAlt : ((0xAA << 24) | (pulseMain & 0x00FFFFFF)));
+            drawRoundedRect(graphics, hudX, hudY, hudW, hudH, 4, hudBg);
+            drawRoundedOutline(graphics, hudX, hudY, hudW, hudH, 4, inChat ? 0xFFFFFFFF : 0xFF1F1F26);
+            graphics.fillGradient(hudX + 5, hudY + hudH - 1, hudX + hudW - 5, hudY + hudH, pulseMain, pulseAlt);
 
             int cx = hudX + 6, cy = hudY + 5;
             drawCustomHead(graphics, cx, cy, 8);
             cx += 13;
-            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF5A5A6B, false);
             cx += 8;
 
-            graphics.drawString(mc.font, Component.literal(nick), cx, cy, 0xFFFFFFFF, false);
+            graphics.drawString(mc.font, Component.literal("§f§l" + MOD_TITLE), cx, cy, 0xFFFFFFFF, false);
+            cx += titleW + 5;
+            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF5A5A6B, false);
+            cx += 9;
+
+            graphics.drawString(mc.font, Component.literal("§7" + nick), cx, cy, 0xFFFFFFFF, false);
             cx += nickW + 5;
-            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF5A5A6B, false);
             cx += 9;
 
             graphics.renderOutline(cx, cy + 1, 8, 6, pulseAlt);
@@ -315,7 +336,7 @@ public class TemplateMod implements ModInitializer {
             cx += 11;
             graphics.drawString(mc.font, Component.literal(fpsStr), cx, cy, 0xFFFFFFFF, false);
             cx += fpsW + 5;
-            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF5A5A6B, false);
             cx += 9;
 
             graphics.fill(cx, cy + 6, cx + 2, cy + 8, pulseMain);
@@ -324,7 +345,7 @@ public class TemplateMod implements ModInitializer {
             cx += 11;
             graphics.drawString(mc.font, Component.literal(pingStr), cx, cy, 0xFFFFFFFF, false);
             cx += pingW + 5;
-            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF4A4A5A, false);
+            graphics.drawString(mc.font, Component.literal("•"), cx, cy, 0xFF5A5A6B, false);
             cx += 9;
 
             graphics.renderOutline(cx, cy + 1, 7, 7, pulseAlt);
@@ -335,12 +356,12 @@ public class TemplateMod implements ModInitializer {
         }
 
         if (showKeystrokes) {
-            drawKeyCap(graphics, mc, ksX + 20, ksY, 18, 16, "W", mc.options.keyUp.isDown(), pulseMain);
-            drawKeyCap(graphics, mc, ksX, ksY + 18, 18, 16, "A", mc.options.keyLeft.isDown(), pulseMain);
-            drawKeyCap(graphics, mc, ksX + 20, ksY + 18, 18, 16, "S", mc.options.keyDown.isDown(), pulseMain);
-            drawKeyCap(graphics, mc, ksX + 40, ksY + 18, 18, 16, "D", mc.options.keyRight.isDown(), pulseMain);
-            drawKeyCap(graphics, mc, ksX, ksY + 36, 28, 15, "LMB", mc.options.keyAttack.isDown(), pulseAlt);
-            drawKeyCap(graphics, mc, ksX + 30, ksY + 36, 28, 15, "RMB", mc.options.keyUse.isDown(), pulseAlt);
+            drawKeyCap(graphics, mc, ksX + 20, ksY, 18, 16, "W", mc.options.keyUp.isDown(), pulseMain, hudBg);
+            drawKeyCap(graphics, mc, ksX, ksY + 18, 18, 16, "A", mc.options.keyLeft.isDown(), pulseMain, hudBg);
+            drawKeyCap(graphics, mc, ksX + 20, ksY + 18, 18, 16, "S", mc.options.keyDown.isDown(), pulseMain, hudBg);
+            drawKeyCap(graphics, mc, ksX + 40, ksY + 18, 18, 16, "D", mc.options.keyRight.isDown(), pulseMain, hudBg);
+            drawKeyCap(graphics, mc, ksX, ksY + 36, 28, 15, "LMB", mc.options.keyAttack.isDown(), pulseAlt, hudBg);
+            drawKeyCap(graphics, mc, ksX + 30, ksY + 36, 28, 15, "RMB", mc.options.keyUse.isDown(), pulseAlt, hudBg);
         }
 
         if (showTargetHud) {
@@ -353,9 +374,8 @@ public class TemplateMod implements ModInitializer {
 
             if (target != null) {
                 int w = 124, h = 32;
-                drawRoundedRect(graphics, thX - 1, thY - 1, w + 2, h + 2, 5, (0x28 << 24) | (pulseMain & 0x00FFFFFF));
-                drawRoundedRect(graphics, thX, thY, w, h, 4, 0xEE0B0B10);
-                drawRoundedOutline(graphics, thX, thY, w, h, 4, inChat ? pulseAlt : ((0x99 << 24) | (pulseMain & 0x00FFFFFF)));
+                drawRoundedRect(graphics, thX, thY, w, h, 4, hudBg);
+                drawRoundedOutline(graphics, thX, thY, w, h, 4, inChat ? 0xFFFFFFFF : 0xFF1F1F26);
 
                 if (mc.getConnection() != null) {
                     PlayerInfo info = mc.getConnection().getPlayerInfo(target.getUUID());
@@ -370,12 +390,12 @@ public class TemplateMod implements ModInitializer {
                 float maxHp = Math.max(1.0f, target.getMaxHealth());
                 double dist = mc.player.distanceTo(target);
 
-                graphics.drawString(mc.font, Component.literal("§f§l" + tName), thX + 31, thY + 5, 0xFFFFFFFF, false);
-                graphics.drawString(mc.font, Component.literal(String.format(Locale.ROOT, "§7%.1f HP §8• §b%.1fm", hp, dist)), thX + 31, thY + 15, 0xFFCCCCCC, false);
+                graphics.drawString(mc.font, Component.literal("§f" + tName), thX + 31, thY + 5, 0xFFFFFFFF, false);
+                graphics.drawString(mc.font, Component.literal(String.format(Locale.ROOT, "§7%.1f HP §8• §f%.1fm", hp, dist)), thX + 31, thY + 15, 0xFFFFFFFF, false);
 
                 int barW = 86;
                 int filledW = (int) (barW * Math.min(1.0f, hp / maxHp));
-                graphics.fill(thX + 31, thY + 25, thX + 31 + barW, thY + 28, 0xFF1A1A24);
+                graphics.fill(thX + 31, thY + 25, thX + 31 + barW, thY + 28, 0xFF191920);
                 if (filledW > 0) {
                     graphics.fillGradient(thX + 31, thY + 25, thX + 31 + filledW, thY + 28, pulseMain, pulseAlt);
                 }
@@ -383,20 +403,21 @@ public class TemplateMod implements ModInitializer {
         }
     }
 
-    private static void drawKeyCap(GuiGraphics g, Minecraft mc, int x, int y, int w, int h, String label, boolean pressed, int accent) {
-        int bg = pressed ? ((0xAA << 24) | (accent & 0x00FFFFFF)) : 0xDD0B0B10;
-        int border = pressed ? accent : 0xFF222230;
+    private static void drawKeyCap(GuiGraphics g, Minecraft mc, int x, int y, int w, int h, String label, boolean pressed, int accent, int baseBg) {
+        int bg = pressed ? ((0xCC << 24) | (accent & 0x00FFFFFF)) : baseBg;
+        int border = pressed ? 0xFFFFFFFF : 0xFF1F1F26;
+        int textColor = (pressed && (accent & 0x00FFFFFF) == 0x00FFFFFF) ? 0xFF0B0B10 : 0xFFFFFFFF;
         drawRoundedRect(g, x, y, w, h, 3, bg);
         drawRoundedOutline(g, x, y, w, h, 3, border);
         int tx = x + (w - mc.font.width(label)) / 2;
         int ty = y + (h - 8) / 2;
-        g.drawString(mc.font, Component.literal(label), tx, ty, 0xFFFFFFFF, false);
+        g.drawString(mc.font, Component.literal(label), tx, ty, textColor, false);
     }
     public static class ModActionScreen extends Screen {
         private String targetName;
         private String searchQuery = "";
-        private int mode = 0; // 0 = главное, 1 = правила игры, 2 = муты, 3 = Pulse Visuals
-        private int sortMode = 0; // 0 = А-Я, 1 = Пинг ↓, 2 = Статус (КП/AFK)
+        private int activeTab = 0; // 0 = Модерация, 1 = Наказания, 2 = Визуалы
+        private int sortMode = 0;
         private boolean onlyStaff = false;
         private boolean copiedToast = false;
         private EditBox searchField;
@@ -404,7 +425,7 @@ public class TemplateMod implements ModInitializer {
         private final long openTime;
 
         public ModActionScreen(String initialTarget) {
-            super(Component.literal("Toploku Pulse"));
+            super(Component.literal(MOD_TITLE));
             this.targetName = initialTarget;
             this.openTime = System.currentTimeMillis();
         }
@@ -442,372 +463,196 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void init() {
             this.clearWidgets();
-            int totalWidth = 368;
-            int totalHeight = 204;
+            int totalWidth = 432;
+            int totalHeight = 232;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
 
-            searchField = new EditBox(this.font, left + 8, top + 24, 72, 15, Component.literal("Поиск"));
-            searchField.setHint(Component.literal("§8Поиск..."));
+            searchField = new EditBox(this.font, left + 188, top + 8, 128, 15, Component.literal("Search"));
+            searchField.setHint(Component.literal("§8Search player..."));
             searchField.setValue(searchQuery);
             searchField.setResponder(text -> {
                 this.searchQuery = text;
                 this.scrollOffset = 0;
-                this.rebuildPlayerButtons();
+                this.rebuildAll();
             });
             this.addRenderableWidget(searchField);
-            rebuildAllButtons(left, top);
+            rebuildWidgetsLayout(left, top);
         }
 
-        private void rebuildPlayerButtons() {
-            int totalWidth = 368;
-            int totalHeight = 204;
+        private void rebuildAll() {
+            int totalWidth = 432;
+            int totalHeight = 232;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
             this.clearWidgets();
             this.addRenderableWidget(searchField);
-            rebuildAllButtons(left, top);
+            rebuildWidgetsLayout(left, top);
         }
 
-        private void rebuildAllButtons(int left, int top) {
-            int pulseMain = getPulseColor1();
-            int pulseAlt = getPulseColor2();
+        private void rebuildWidgetsLayout(int left, int top) {
+            int accent = getPulseColor1();
 
-            String sortLabel = sortMode == 1 ? "§b⇅ms" : (sortMode == 2 ? "§e⇅Ст" : "§7⇅АЯ");
-            this.addRenderableWidget(new VisualButton(
-                    left + 83, top + 24, 24, 15,
-                    sortLabel,
-                    0xFF16161F, 0xFF222230, pulseAlt,
-                    btn -> {
-                        sortMode = (sortMode + 1) % 3;
-                        scrollOffset = 0;
-                        this.rebuildPlayerButtons();
-                    }
-            ));
+            this.addRenderableWidget(new SidebarTabButton(left + 6, top + 40, 76, 17, "❖  Обзор", activeTab == 0, btn -> {
+                activeTab = 0;
+                rebuildAll();
+            }));
+            this.addRenderableWidget(new SidebarTabButton(left + 6, top + 60, 76, 17, "⚔  Правила", activeTab == 1, btn -> {
+                activeTab = 1;
+                rebuildAll();
+            }));
+            this.addRenderableWidget(new SidebarTabButton(left + 6, top + 80, 76, 17, "✦  Визуалы", activeTab == 2, btn -> {
+                activeTab = 2;
+                rebuildAll();
+            }));
 
-            this.addRenderableWidget(new VisualButton(
-                    left + 109, top + 24, 23, 15,
-                    onlyStaff ? "§dКП" : "§7Все",
-                    0xFF16161F, 0xFF222230, pulseMain,
-                    btn -> {
-                        onlyStaff = !onlyStaff;
-                        scrollOffset = 0;
-                        this.rebuildPlayerButtons();
-                    }
-            ));
+            this.addRenderableWidget(new SystemButton(left + 324, top + 8, 36, 15, "§f📋 Ник", accent, btn -> {
+                Minecraft.getInstance().keyboardHandler.setClipboard(targetName);
+                copiedToast = true;
+                rebuildAll();
+            }));
+            this.addRenderableWidget(new SystemButton(left + 363, top + 8, 30, 15, "§f/tp", accent, btn -> sendCommand("tp " + targetName)));
+            this.addRenderableWidget(new SystemButton(left + 396, top + 8, 30, 15, "§7Hist", accent, btn -> sendCommand("history " + targetName)));
 
-            List<PlayerInfo> players = getFilteredPlayerInfos();
-            int maxVisible = 7;
-            if (scrollOffset > Math.max(0, players.size() - maxVisible)) {
-                scrollOffset = Math.max(0, players.size() - maxVisible);
+            int c1X = left + 92;
+            int c2X = left + 206;
+            int c3X = left + 320;
+            int cardW = 108;
+            int cardTop = top + 34;
+
+            if (activeTab == 0) {
+                String sortLabel = sortMode == 1 ? "§f⇅ms" : (sortMode == 2 ? "§e⇅Ст" : "§7⇅АЯ");
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 22, 46, 14, sortLabel, accent, btn -> {
+                    sortMode = (sortMode + 1) % 3;
+                    scrollOffset = 0;
+                    rebuildAll();
+                }));
+                this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 22, 47, 14, onlyStaff ? "§fКП: Да" : "§7Все", accent, btn -> {
+                    onlyStaff = !onlyStaff;
+                    scrollOffset = 0;
+                    rebuildAll();
+                }));
+
+                List<PlayerInfo> players = getFilteredPlayerInfos();
+                int maxVisible = 7;
+                if (scrollOffset > Math.max(0, players.size() - maxVisible)) {
+                    scrollOffset = Math.max(0, players.size() - maxVisible);
+                }
+                for (int i = 0; i < Math.min(maxVisible, players.size()); i++) {
+                    PlayerInfo info = players.get(i + scrollOffset);
+                    String pName = info.getProfile().name();
+                    this.addRenderableWidget(new PlayerRowButton(c1X + 6, cardTop + 40 + i * 20, cardW - 12, 18, info, pName.equalsIgnoreCase(targetName), btn -> {
+                        this.targetName = pName;
+                        this.copiedToast = false;
+                        rebuildAll();
+                    }));
+                }
+
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 20, "§c⚡ Проверка (/ss)", 0xFFEF4444, btn -> sendCommand("ss " + targetName)));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 48, cardW - 12, 20, "§f👁 Следить (/spec)", accent, btn -> sendCommand("spec " + targetName)));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 72, cardW - 12, 20, "§7Наблюдатель (/spec)", accent, btn -> sendCommand("spec")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 102, cardW - 12, 20, "§c⛔ Бан / Варн (3.x)", 0xFFEF4444, btn -> {
+                    activeTab = 1;
+                    rebuildAll();
+                }));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 126, cardW - 12, 20, "§f🔇 Муты (4.x)", accent, btn -> {
+                    activeTab = 1;
+                    rebuildAll();
+                }));
+                String repLabel = copiedToast ? "§a✔ Скопировано!" : "§f📋 В отчёт (лог)";
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 158, cardW - 12, 20, repLabel, accent, btn -> {
+                    String toCopy = lastReportLog.isEmpty()
+                            ? "[" + LocalTime.now().format(TIME_FMT) + "] [" + MOD_TITLE + "] Проверка: " + targetName
+                            : lastReportLog;
+                    Minecraft.getInstance().keyboardHandler.setClipboard(toCopy);
+                    copiedToast = true;
+                    rebuildAll();
+                }));
             }
+            else if (activeTab == 1) {
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 24, cardW - 12, 18, "§c3.1 Читы (30d)", 0xFFEF4444, btn -> sendCommand("ban " + targetName + " 30d 3.1")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 45, cardW - 12, 18, "§c3.1 Призн. (20d)", 0xFFEF4444, btn -> sendCommand("ban " + targetName + " 20d 3.1")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 66, cardW - 12, 18, "§c3.2 Обход (60d)", 0xFFEF4444, btn -> sendCommand("ban " + targetName + " 60d 3.2")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 87, cardW - 12, 18, "§c3.8 Мобилка (30d)", 0xFFEF4444, btn -> sendCommand("ban " + targetName + " 30d 3.8")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 108, cardW - 12, 18, "§e3.5 Накрут (1h)", 0xFFF59E0B, btn -> sendCommand("ban " + targetName + " 1h 3.5")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 129, cardW - 12, 18, "§e3.5 Накрут (1d)", 0xFFF59E0B, btn -> sendCommand("ban " + targetName + " 1d 3.5")));
 
-            for (int i = 0; i < Math.min(maxVisible, players.size()); i++) {
-                PlayerInfo info = players.get(i + scrollOffset);
-                String playerName = info.getProfile().name();
-                boolean isSelected = playerName.equalsIgnoreCase(targetName);
-                int btnY = top + 43 + i * 21;
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, 46, 17, "§e3.6 Варн", 0xFFF59E0B, btn -> sendCommand("warn " + targetName + " 1w 3.6")));
+                this.addRenderableWidget(new SystemButton(c2X + 55, cardTop + 24, 47, 17, "§e3.6 Кик", 0xFFF59E0B, btn -> sendCommand("kick " + targetName + " 3.6")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 44, 46, 17, "§c3.6 15m", 0xFFEF4444, btn -> sendCommand("ban " + targetName + " 15m 3.6")));
+                this.addRenderableWidget(new SystemButton(c2X + 55, cardTop + 44, 47, 17, "§c3.6 30m", 0xFFEF4444, btn -> sendCommand("ban " + targetName + " 30m 3.6")));
 
-                this.addRenderableWidget(new PlayerRowButton(
-                        left + 8, btnY, 122, 18,
-                        info, isSelected,
-                        btn -> {
-                            this.targetName = playerName;
-                            this.copiedToast = false;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-            }
-            int rightX = left + 144;
-            int btnWidth = 214;
-            int halfW = 105;
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 70, cardW - 12, 17, "§f4.1 Реклама (30m)", accent, btn -> sendCommand("mute " + targetName + " 30m 4.1")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 90, cardW - 12, 17, "§f4.2 Розжиг (30m)", accent, btn -> sendCommand("mute " + targetName + " 30m 4.2")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 110, cardW - 12, 17, "§f4.4 Флуд (15m)", accent, btn -> sendCommand("mute " + targetName + " 15m 4.4")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 130, cardW - 12, 17, "§f4.5 Оск. адм (30m)", accent, btn -> sendCommand("mute " + targetName + " 30m 4.5")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 150, cardW - 12, 17, "§f4.6 Войс (15m)", accent, btn -> sendCommand("mute " + targetName + " 15m 4.6")));
+            } else if (activeTab == 2) {
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 36, 46, 18, !transparentMode ? "§fОбычный" : "§7Обычный", accent, btn -> {
+                    transparentMode = false;
+                    saveConfig();
+                    rebuildAll();
+                }));
+                this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 36, 47, 18, transparentMode ? "§fПрозр." : "§7Прозр.", accent, btn -> {
+                    transparentMode = true;
+                    saveConfig();
+                    rebuildAll();
+                }));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 76, cardW - 12, 20, "§f↻ Сброс позиций", accent, btn -> {
+                    hudX = 6; hudY = 6;
+                    ksX = 6; ksY = 30;
+                    thX = 6; thY = 86;
+                    saveConfig();
+                }));
 
-            this.addRenderableWidget(new VisualButton(
-                    rightX + 86, top + 9, 16, 18,
-                    "§f📋",
-                    0xFF16161F, 0xFF222230, pulseAlt,
-                    btn -> {
-                        Minecraft.getInstance().keyboardHandler.setClipboard(targetName);
-                        this.copiedToast = true;
-                        this.rebuildPlayerButtons();
-                    }
-            ));
-            this.addRenderableWidget(new VisualButton(
-                    rightX + 104, top + 9, 16, 18,
-                    "§b⚡",
-                    0xFF16161F, 0xFF222230, pulseAlt,
-                    btn -> sendCommand("tp " + targetName)
-            ));
-            this.addRenderableWidget(new VisualButton(
-                    rightX + 122, top + 9, 16, 18,
-                    "§e📜",
-                    0xFF16161F, 0xFF222230, pulseAlt,
-                    btn -> sendCommand("history " + targetName)
-            ));
-
-            this.addRenderableWidget(new VisualButton(
-                    rightX + 141, top + 9, 34, 18,
-                    "§fТема",
-                    0xFF16161F, 0xFF222230, pulseMain,
-                    btn -> {
-                        themeIndex = (themeIndex + 1) % 3;
+                for (int i = 0; i < ACCENT_PALETTE.length; i++) {
+                    int idx = i;
+                    int swatchX = c2X + 8 + i * 13;
+                    this.addRenderableWidget(new ColorSwatchButton(swatchX, cardTop + 42, 11, 11, ACCENT_PALETTE[i], themeIndex == i, btn -> {
+                        themeIndex = idx;
                         saveConfig();
-                        this.rebuildPlayerButtons();
-                    }
-            ));
-
-            this.addRenderableWidget(new VisualButton(
-                    rightX + 177, top + 9, 37, 18,
-                    mode == 3 ? "§bМеню" : "§dPulse",
-                    0xFF16161F, 0xFF222230, pulseAlt,
-                    btn -> {
-                        this.mode = (this.mode == 3) ? 0 : 3;
-                        this.rebuildPlayerButtons();
-                    }
-            ));
-
-            if (mode == 0) {
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 34, btnWidth, 21,
-                        "§c⚡ Вызвать на проверку (/ss)",
-                        0xFF19151C, 0xFF281C26, 0xFFE53935,
-                        btn -> sendCommand("ss " + targetName)
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 58, btnWidth, 21,
-                        "§b👁 Следить (/spec)",
-                        0xFF141820, 0xFF1B2430, pulseAlt,
-                        btn -> sendCommand("spec " + targetName)
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 82, btnWidth, 21,
-                        "§c⛔ Наказания игры (3.1–3.8)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> {
-                            this.mode = 1;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 106, btnWidth, 21,
-                        "§d🔇 Муты чата (4.1–4.6)",
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> {
-                            this.mode = 2;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-
-                String reportBtnText = copiedToast
-                        ? "§a✔ Скопировано в буфер!"
-                        : (lastReportLog.isEmpty() ? "§7📋 В отчёт (шаблон цели)" : "§e📋 В отчёт (последний лог)");
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 136, btnWidth, 20,
-                        reportBtnText,
-                        0xFF161922, 0xFF202636, pulseAlt,
-                        btn -> {
-                            String toCopy = lastReportLog.isEmpty()
-                                    ? "[" + LocalTime.now().format(TIME_FMT) + "] Проверка / действие: " + targetName
-                                    : lastReportLog;
-                            Minecraft.getInstance().keyboardHandler.setClipboard(toCopy);
-                            this.copiedToast = true;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 168, btnWidth, 22,
-                        "§7Режим наблюдателя (/spec)",
-                        0xFF15151E, 0xFF1F1F2C, pulseAlt,
-                        btn -> sendCommand("spec")
-                ));
+                        rebuildAll();
+                    }));
+                }
             }
-            else if (mode == 1) {
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 34, halfW, 18,
-                        "§c3.1 Читы (30d)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> sendCommand("ban " + targetName + " 30d 3.1")
-                ));
-                this.addRenderableWidget(new VisualButton(
-                        rightX + halfW + 4, top + 34, halfW, 18,
-                        "§c3.1 Призн. (20d)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> sendCommand("ban " + targetName + " 20d 3.1")
-                ));
 
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 55, halfW, 18,
-                        "§c3.2 Обход (60d)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> sendCommand("ban " + targetName + " 60d 3.2")
-                ));
-                this.addRenderableWidget(new VisualButton(
-                        rightX + halfW + 4, top + 55, halfW, 18,
-                        "§c3.8 Мобилка (30d)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> sendCommand("ban " + targetName + " 30d 3.8")
-                ));
+            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 26, cardW - 12, 18, "Watermark HUD", showHud, btn -> {
+                showHud = !showHud;
+                saveConfig();
+                rebuildAll();
+            }));
+            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 47, cardW - 12, 18, "Keystrokes", showKeystrokes, btn -> {
+                showKeystrokes = !showKeystrokes;
+                saveConfig();
+                rebuildAll();
+            }));
+            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 68, cardW - 12, 18, "Target HUD", showTargetHud, btn -> {
+                showTargetHud = !showTargetHud;
+                saveConfig();
+                rebuildAll();
+            }));
 
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 76, halfW, 18,
-                        "§e3.5 Накрут (1h)",
-                        0xFF1A1814, 0xFF26231C, 0xFFFFB300,
-                        btn -> sendCommand("ban " + targetName + " 1h 3.5")
-                ));
-                this.addRenderableWidget(new VisualButton(
-                        rightX + halfW + 4, top + 76, halfW, 18,
-                        "§e3.5 Накрут (1d)",
-                        0xFF1A1814, 0xFF26231C, 0xFFFFB300,
-                        btn -> sendCommand("ban " + targetName + " 1d 3.5")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 101, halfW, 18,
-                        "§e3.6 Варн 1w (1)",
-                        0xFF1A1814, 0xFF26231C, 0xFFFFB300,
-                        btn -> sendCommand("warn " + targetName + " 1w 3.6")
-                ));
-                this.addRenderableWidget(new VisualButton(
-                        rightX + halfW + 4, top + 101, halfW, 18,
-                        "§e3.6 Кик (2)",
-                        0xFF1A1814, 0xFF26231C, 0xFFFFB300,
-                        btn -> sendCommand("kick " + targetName + " 3.6")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 122, halfW, 18,
-                        "§c3.6 Бан 15m (3)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> sendCommand("ban " + targetName + " 15m 3.6")
-                ));
-                this.addRenderableWidget(new VisualButton(
-                        rightX + halfW + 4, top + 122, halfW, 18,
-                        "§c3.6 Бан 30m (4)",
-                        0xFF1A1518, 0xFF281D21, 0xFFE53935,
-                        btn -> sendCommand("ban " + targetName + " 30m 3.6")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 168, btnWidth, 22,
-                        "← Назад",
-                        0xFF16161F, 0xFF222230, pulseMain,
-                        btn -> {
-                            this.mode = 0;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-            } else if (mode == 2) {
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 34, btnWidth, 19,
-                        "§f4.1 Реклама §8(30m)",
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> sendCommand("mute " + targetName + " 30m 4.1")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 56, btnWidth, 19,
-                        "§f4.2 Розжиг / Оск. родных §8(30m)",
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> sendCommand("mute " + targetName + " 30m 4.2")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 78, btnWidth, 19,
-                        "§f4.4 Флуд / Спам §8(15m)",
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> sendCommand("mute " + targetName + " 15m 4.4")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 100, btnWidth, 19,
-                        "§f4.5 Оск. администрации §8(30m)",
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> sendCommand("mute " + targetName + " 30m 4.5")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 122, btnWidth, 19,
-                        "§f4.6 Войс-чат §8(15m)",
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> sendCommand("mute " + targetName + " 15m 4.6")
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 168, btnWidth, 22,
-                        "← Назад",
-                        0xFF16161F, 0xFF222230, pulseMain,
-                        btn -> {
-                            this.mode = 0;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-            } else if (mode == 3) {
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 36, btnWidth, 23,
-                        "Watermark HUD: " + (showHud ? "§aВКЛ" : "§cВЫКЛ"),
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> {
-                            showHud = !showHud;
-                            saveConfig();
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 64, btnWidth, 23,
-                        "Keystrokes (WASD): " + (showKeystrokes ? "§aВКЛ" : "§cВЫКЛ"),
-                        0xFF171521, 0xFF221E33, pulseAlt,
-                        btn -> {
-                            showKeystrokes = !showKeystrokes;
-                            saveConfig();
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 92, btnWidth, 23,
-                        "Target HUD (Цель): " + (showTargetHud ? "§aВКЛ" : "§cВЫКЛ"),
-                        0xFF171521, 0xFF221E33, pulseMain,
-                        btn -> {
-                            showTargetHud = !showTargetHud;
-                            saveConfig();
-                            this.rebuildPlayerButtons();
-                        }
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 120, btnWidth, 22,
-                        "§7Сбросить позиции виджетов",
-                        0xFF16161F, 0xFF222230, pulseAlt,
-                        btn -> {
-                            hudX = 6; hudY = 6;
-                            ksX = 6; ksY = 30;
-                            thX = 6; thY = 86;
-                            saveConfig();
-                        }
-                ));
-
-                this.addRenderableWidget(new VisualButton(
-                        rightX, top + 168, btnWidth, 22,
-                        "← Назад",
-                        0xFF16161F, 0xFF222230, pulseMain,
-                        btn -> {
-                            this.mode = 0;
-                            this.rebuildPlayerButtons();
-                        }
-                ));
+            for (int i = 0; i < ACCENT_PALETTE.length; i++) {
+                int idx = i;
+                int swatchX = c3X + 8 + i * 13;
+                this.addRenderableWidget(new ColorSwatchButton(swatchX, cardTop + 126, 11, 11, ACCENT_PALETTE[i], themeIndex == i, btn -> {
+                    themeIndex = idx;
+                    saveConfig();
+                    rebuildAll();
+                }));
             }
+
+            this.addRenderableWidget(new SystemButton(c3X + 6, cardTop + 158, cardW - 12, 20, "§f⚙ Настройки HUD", accent, btn -> {
+                activeTab = (activeTab == 2) ? 0 : 2;
+                rebuildAll();
+            }));
         }
         private void sendCommand(String commandWithoutSlash) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null) {
                 mc.getConnection().sendCommand(commandWithoutSlash);
                 if (!commandWithoutSlash.equals("spec") && !commandWithoutSlash.startsWith("tp ") && !commandWithoutSlash.startsWith("history ")) {
-                    lastReportLog = "[" + LocalTime.now().format(TIME_FMT) + "] /" + commandWithoutSlash;
+                    lastReportLog = "[" + LocalTime.now().format(TIME_FMT) + "] [" + MOD_TITLE + "] /" + commandWithoutSlash;
                 }
             }
             this.onClose();
@@ -816,13 +661,13 @@ public class TemplateMod implements ModInitializer {
         @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
             List<PlayerInfo> players = getFilteredPlayerInfos();
-            if (players.size() > 7) {
+            if (activeTab == 0 && players.size() > 7) {
                 if (scrollY < 0 && scrollOffset < players.size() - 7) {
                     scrollOffset++;
-                    this.rebuildPlayerButtons();
+                    rebuildAll();
                 } else if (scrollY > 0 && scrollOffset > 0) {
                     scrollOffset--;
-                    this.rebuildPlayerButtons();
+                    rebuildAll();
                 }
             }
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -830,61 +675,83 @@ public class TemplateMod implements ModInitializer {
 
         @Override
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            float progress = Math.min(1.0f, (System.currentTimeMillis() - openTime) / 130.0f);
-            int bgAlpha = (int) (0x88 * progress);
+            float progress = Math.min(1.0f, (System.currentTimeMillis() - openTime) / 120.0f);
+            int bgAlpha = (int) (0x90 * progress);
             graphics.fill(0, 0, this.width, this.height, (bgAlpha << 24) | 0x050507);
 
-            int totalWidth = 368;
-            int totalHeight = 204;
+            int totalWidth = 432;
+            int totalHeight = 232;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
 
             int pulseMain = getAnimatedPulseColor(0.0f);
             int pulseAlt = getAnimatedPulseColor(1.5f);
+            int mainBg = transparentMode ? 0xD20B0B0E : 0xF50B0B0E;
+            int cardBg = transparentMode ? 0xAA101014 : 0xFF101014;
 
-            drawRoundedRect(graphics, left - 2, top - 2, totalWidth + 4, totalHeight + 4, 6, (0x28 << 24) | (pulseMain & 0x00FFFFFF));
-            drawRoundedRect(graphics, left, top, totalWidth, totalHeight, 5, 0xF20B0B10);
-            drawRoundedOutline(graphics, left, top, totalWidth, totalHeight, 5, (0xAA << 24) | (pulseMain & 0x00FFFFFF));
-            graphics.fillGradient(left + 6, top + 1, left + totalWidth - 6, top + 2, pulseMain, pulseAlt);
+            drawRoundedRect(graphics, left, top, totalWidth, totalHeight, 6, mainBg);
+            drawRoundedOutline(graphics, left, top, totalWidth, totalHeight, 6, 0xFF1C1C23);
 
-            drawRoundedRect(graphics, left + 5, top + 5, 132, totalHeight - 10, 4, 0xAA12121A);
-            drawRoundedRect(graphics, left + 140, top + 5, totalWidth - 145, totalHeight - 10, 4, 0xAA12121A);
+            graphics.fill(left + 86, top + 1, left + 87, top + totalHeight - 1, 0xFF1A1A21);
+            graphics.fill(left + 87, top + 27, left + totalWidth - 1, top + 28, 0xFF1A1A21);
 
-            int totalOnline = 0;
-            int staffOnline = 0;
+            drawCustomHead(graphics, left + 8, top + 10, 8);
+            graphics.drawString(this.font, Component.literal("§f§l" + MOD_TITLE), left + 20, top + 10, 0xFFFFFFFF, false);
+            graphics.drawString(this.font, Component.literal("§8" + MOD_TITLE + " Menu"), left + 8, top + 28, 0xFF666677, false);
+
+            int totalOnline = 0, staffOnline = 0;
             if (Minecraft.getInstance().getConnection() != null) {
                 for (PlayerInfo info : Minecraft.getInstance().getConnection().getOnlinePlayers()) {
                     totalOnline++;
                     if (isStaffMember(info)) staffOnline++;
                 }
             }
+            graphics.fill(left + 6, top + totalHeight - 32, left + 80, top + totalHeight - 31, 0xFF1A1A21);
+            drawCustomHead(graphics, left + 8, top + totalHeight - 23, 8);
+            String selfName = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getName().getString() : "Staff";
+            if (selfName.length() > 9) selfName = selfName.substring(0, 8) + "..";
+            graphics.drawString(this.font, Component.literal("§f" + selfName), left + 20, top + totalHeight - 25, 0xFFFFFFFF, false);
+            graphics.drawString(this.font, Component.literal("§7Онл: " + totalOnline + " §8| §fКП:" + staffOnline), left + 8, top + totalHeight - 12, 0xFF888899, false);
 
-            drawCustomHead(graphics, left + 10, top + 10, 8);
-            graphics.drawString(this.font, Component.literal("§fToploku §8• §7" + totalOnline + " §8| §dКП: " + staffOnline), left + 22, top + 10, 0xFFFFFFFF, false);
+            String tabTitle = activeTab == 0 ? "Обзор" : (activeTab == 1 ? "Правила" : "Визуалы");
+            graphics.drawString(this.font, Component.literal("§f§l" + tabTitle), left + 95, top + 11, 0xFFFFFFFF, false);
+            String shortTarget = targetName.length() > 10 ? targetName.substring(0, 9) + ".." : targetName;
+            graphics.drawString(this.font, Component.literal("§8• §f" + shortTarget), left + 136, top + 11, 0xFFFFFFFF, false);
 
-            List<PlayerInfo> filtered = getFilteredPlayerInfos();
-            if (filtered.size() > 7) {
-                int trackH = 144;
-                int thumbH = Math.max(16, (int) (trackH * (7.0f / filtered.size())));
-                int maxScroll = filtered.size() - 7;
-                int thumbY = top + 43 + (int) ((trackH - thumbH) * ((float) scrollOffset / maxScroll));
-                graphics.fill(left + 133, top + 43, left + 135, top + 43 + trackH, 0xFF1B1B24);
-                graphics.fill(left + 133, thumbY, left + 135, thumbY + thumbH, pulseMain);
+            int c1X = left + 92, c2X = left + 206, c3X = left + 320;
+            int cardW = 108, cardH = 190, cardTop = top + 34;
+
+            drawRoundedRect(graphics, c1X, cardTop, cardW, cardH, 5, cardBg);
+            drawRoundedOutline(graphics, c1X, cardTop, cardW, cardH, 5, 0xFF1B1B22);
+
+            drawRoundedRect(graphics, c2X, cardTop, cardW, cardH, 5, cardBg);
+            drawRoundedOutline(graphics, c2X, cardTop, cardW, cardH, 5, 0xFF1B1B22);
+
+            drawRoundedRect(graphics, c3X, cardTop, cardW, cardH, 5, cardBg);
+            drawRoundedOutline(graphics, c3X, cardTop, cardW, cardH, 5, 0xFF1B1B22);
+
+            if (activeTab == 0) {
+                graphics.drawString(this.font, Component.literal("§f§lИгроки §7(" + totalOnline + ")"), c1X + 7, cardTop + 8, 0xFFFFFFFF, false);
+                graphics.drawString(this.font, Component.literal("§f§lДействия"), c2X + 7, cardTop + 8, 0xFFFFFFFF, false);
+            } else if (activeTab == 1) {
+                graphics.drawString(this.font, Component.literal("§f§lИгра (3.1–3.8)"), c1X + 7, cardTop + 8, 0xFFFFFFFF, false);
+                graphics.drawString(this.font, Component.literal("§f§l3.6 & Чат (4.x)"), c2X + 7, cardTop + 8, 0xFFFFFFFF, false);
+            } else {
+                graphics.drawString(this.font, Component.literal("§f§lСтиль рендера"), c1X + 7, cardTop + 8, 0xFFFFFFFF, false);
+                graphics.drawString(this.font, Component.literal("§8Выберите прозрачность"), c1X + 7, cardTop + 21, 0xFF777788, false);
+                graphics.drawString(this.font, Component.literal("§f§lГрадиент HUD"), c2X + 7, cardTop + 8, 0xFFFFFFFF, false);
+                graphics.drawString(this.font, Component.literal("§8Выберите оттенок"), c2X + 7, cardTop + 21, 0xFF777788, false);
+                graphics.fillGradient(c2X + 8, cardTop + 62, c2X + cardW - 8, cardTop + 66, pulseMain, pulseAlt);
             }
 
-            drawRoundedRect(graphics, left + 144, top + 9, 83, 18, 4, 0xFF16161F);
-            drawRoundedOutline(graphics, left + 144, top + 9, 83, 18, 4, 0xFF242434);
-            PlayerInfo targetInfo = null;
-            if (Minecraft.getInstance().getConnection() != null) {
-                targetInfo = Minecraft.getInstance().getConnection().getPlayerInfo(targetName);
-            }
-            int textOffset = 148;
-            if (targetInfo != null) {
-                PlayerFaceRenderer.draw(graphics, targetInfo.getSkin(), left + 147, top + 11, 14);
-                textOffset = 164;
-            }
-            String shortName = targetName.length() > 9 ? targetName.substring(0, 8) + ".." : targetName;
-            graphics.drawString(this.font, Component.literal("§f" + shortName), left + textOffset, top + 14, 0xFFFFFFFF, false);
+            int enabledCount = (showHud ? 1 : 0) + (showKeystrokes ? 1 : 0) + (showTargetHud ? 1 : 0);
+            graphics.drawString(this.font, Component.literal("§f§l" + MOD_TITLE), c3X + 7, cardTop + 8, 0xFFFFFFFF, false);
+            graphics.drawString(this.font, Component.literal("§7" + enabledCount + "/3"), c3X + cardW - 22, cardTop + 8, 0xFF888899, false);
+
+            graphics.fill(c3X + 6, cardTop + 94, c3X + cardW - 6, cardTop + 95, 0xFF1B1B22);
+            graphics.drawString(this.font, Component.literal("§f§lАкцентный цвет"), c3X + 7, cardTop + 102, 0xFFFFFFFF, false);
+            String hex = String.format("#%06X", (0xFFFFFF & getPulseColor1()));
+            graphics.drawString(this.font, Component.literal("§7" + hex), c3X + 7, cardTop + 113, 0xFF888899, false);
 
             super.render(graphics, mouseX, mouseY, delta);
         }
@@ -894,7 +761,6 @@ public class TemplateMod implements ModInitializer {
             return false;
         }
     }
-
     public static void drawRoundedRect(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         g.fill(x + r, y, x + w - r, y + h, color);
         g.fill(x, y + r, x + r, y + h - r, color);
@@ -922,6 +788,74 @@ public class TemplateMod implements ModInitializer {
         }
     }
 
+    public static class SidebarTabButton extends Button {
+        private final boolean active;
+
+        public SidebarTabButton(int x, int y, int width, int height, String text, boolean active, Consumer<SidebarTabButton> onPress) {
+            super(x, y, width, height, Component.literal(text), btn -> onPress.accept((SidebarTabButton) btn), DEFAULT_NARRATION);
+            this.active = active;
+        }
+
+        @Override
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            boolean hovered = this.isHoveredOrFocused();
+            if (active || hovered) {
+                drawRoundedRect(g, this.getX(), this.getY(), this.width, this.height, 4, active ? 0xFF1A1A22 : 0xFF14141A);
+            }
+            if (active) {
+                g.fill(this.getX() + 1, this.getY() + 4, this.getX() + 3, this.getY() + this.height - 4, TemplateMod.getPulseColor1());
+            }
+            int color = active ? 0xFFFFFFFF : (hovered ? 0xFFCCCCCC : 0xFF888898);
+            g.drawString(Minecraft.getInstance().font, this.getMessage(), this.getX() + 7, this.getY() + 5, color, false);
+        }
+    }
+
+    public static class SwitchRowButton extends Button {
+        private final boolean state;
+
+        public SwitchRowButton(int x, int y, int width, int height, String text, boolean state, Consumer<SwitchRowButton> onPress) {
+            super(x, y, width, height, Component.literal(text), btn -> onPress.accept((SwitchRowButton) btn), DEFAULT_NARRATION);
+            this.state = state;
+        }
+
+        @Override
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            boolean hovered = this.isHoveredOrFocused();
+            drawRoundedRect(g, this.getX(), this.getY(), this.width, this.height, 3, hovered ? 0xFF1A1A22 : 0xFF14141A);
+            drawRoundedOutline(g, this.getX(), this.getY(), this.width, this.height, 3, 0xFF1F1F28);
+
+            g.drawString(Minecraft.getInstance().font, this.getMessage(), this.getX() + 6, this.getY() + 5, state ? 0xFFFFFFFF : 0xFF888899, false);
+
+            int swW = 18, swH = 9;
+            int swX = this.getX() + this.width - swW - 5;
+            int swY = this.getY() + (this.height - swH) / 2;
+            int accent = TemplateMod.getPulseColor1();
+            drawRoundedRect(g, swX, swY, swW, swH, 4, state ? accent : 0xFF252530);
+            int knobX = state ? (swX + swW - 8) : (swX + 2);
+            int knobColor = (state && (accent & 0x00FFFFFF) == 0x00FFFFFF) ? 0xFF0B0B10 : 0xFFFFFFFF;
+            g.fill(knobX, swY + 2, knobX + 6, swY + 7, knobColor);
+        }
+    }
+
+    public static class ColorSwatchButton extends Button {
+        private final int swatchColor;
+        private final boolean selected;
+
+        public ColorSwatchButton(int x, int y, int width, int height, int swatchColor, boolean selected, Consumer<ColorSwatchButton> onPress) {
+            super(x, y, width, height, Component.empty(), btn -> onPress.accept((ColorSwatchButton) btn), DEFAULT_NARRATION);
+            this.swatchColor = swatchColor;
+            this.selected = selected;
+        }
+
+        @Override
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            drawRoundedRect(g, this.getX(), this.getY(), this.width, this.height, 3, swatchColor);
+            if (selected || this.isHoveredOrFocused()) {
+                drawRoundedOutline(g, this.getX() - 1, this.getY() - 1, this.width + 2, this.height + 2, 3, 0xFFFFFFFF);
+            }
+        }
+    }
+
     public static class PlayerRowButton extends Button {
         private final PlayerInfo info;
         private final boolean selected;
@@ -933,56 +867,48 @@ public class TemplateMod implements ModInitializer {
         }
 
         @Override
-        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHoveredOrFocused();
-            int accent = TemplateMod.getAnimatedPulseColor(0.0f);
-            int bg = selected ? ((0x88 << 24) | (accent & 0x00FFFFFF)) : (hovered ? 0xFF1D1D28 : 0xFF14141C);
-            int border = selected ? accent : (hovered ? 0xFF2D2D3D : 0xFF1D1D28);
+            int accent = TemplateMod.getPulseColor1();
+            int bg = selected ? 0xFF1F1F29 : (hovered ? 0xFF181820 : 0xFF131318);
+            int border = selected ? accent : 0xFF1D1D26;
 
-            drawRoundedRect(graphics, this.getX(), this.getY(), this.width, this.height, 3, bg);
-            drawRoundedOutline(graphics, this.getX(), this.getY(), this.width, this.height, 3, border);
+            drawRoundedRect(g, this.getX(), this.getY(), this.width, this.height, 3, bg);
+            drawRoundedOutline(g, this.getX(), this.getY(), this.width, this.height, 3, border);
 
-            PlayerFaceRenderer.draw(graphics, info.getSkin(), this.getX() + 3, this.getY() + 3, 12);
+            PlayerFaceRenderer.draw(g, info.getSkin(), this.getX() + 3, this.getY() + 3, 12);
 
             String name = info.getProfile().name();
-            if (name.length() > 10) name = name.substring(0, 9) + "..";
-            graphics.drawString(Minecraft.getInstance().font, Component.literal(name), this.getX() + 18, this.getY() + 5, 0xFFFFFFFF, false);
+            if (name.length() > 8) name = name.substring(0, 7) + "..";
+            g.drawString(Minecraft.getInstance().font, Component.literal(name), this.getX() + 18, this.getY() + 5, 0xFFFFFFFF, false);
 
             boolean staff = TemplateMod.isStaffMember(info);
             boolean afk = TemplateMod.isPlayerAfk(info.getProfile().id());
             int ping = info.getLatency();
-            String pingColor = ping < 80 ? "§7" : (ping < 150 ? "§e" : "§c");
-            String statusPrefix = staff ? "§dКП " : (afk ? "§eAFK " : "");
-            String rightText = statusPrefix + pingColor + ping;
+            String status = staff ? "§fКП " : (afk ? "§eAFK " : "");
+            String rightText = status + "§7" + ping;
             int rightW = Minecraft.getInstance().font.width(rightText);
-            graphics.drawString(Minecraft.getInstance().font, Component.literal(rightText), this.getX() + this.width - rightW - 4, this.getY() + 5, 0xFFFFFFFF, false);
+            g.drawString(Minecraft.getInstance().font, Component.literal(rightText), this.getX() + this.width - rightW - 3, this.getY() + 5, 0xFFFFFFFF, false);
         }
     }
 
-    public static class VisualButton extends Button {
-        private final int baseColor;
-        private final int hoverColor;
+    public static class SystemButton extends Button {
         private final int accentColor;
 
-        public VisualButton(int x, int y, int width, int height, String text, int baseColor, int hoverColor, int accentColor, Consumer<VisualButton> onPress) {
-            super(x, y, width, height, Component.literal(text), btn -> onPress.accept((VisualButton) btn), DEFAULT_NARRATION);
-            this.baseColor = baseColor;
-            this.hoverColor = hoverColor;
+        public SystemButton(int x, int y, int width, int height, String text, int accentColor, Consumer<SystemButton> onPress) {
+            super(x, y, width, height, Component.literal(text), btn -> onPress.accept((SystemButton) btn), DEFAULT_NARRATION);
             this.accentColor = accentColor;
         }
 
         @Override
-        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHoveredOrFocused();
-            int color = hovered ? hoverColor : baseColor;
-            int borderColor = hovered ? accentColor : 0xFF222230;
-
-            drawRoundedRect(graphics, this.getX(), this.getY(), this.width, this.height, 3, color);
-            drawRoundedOutline(graphics, this.getX(), this.getY(), this.width, this.height, 3, borderColor);
+            drawRoundedRect(g, this.getX(), this.getY(), this.width, this.height, 3, hovered ? 0xFF1E1E27 : 0xFF15151C);
+            drawRoundedOutline(g, this.getX(), this.getY(), this.width, this.height, 3, hovered ? accentColor : 0xFF20202A);
 
             int textX = this.getX() + (this.width - Minecraft.getInstance().font.width(this.getMessage())) / 2;
             int textY = this.getY() + (this.height - 8) / 2;
-            graphics.drawString(Minecraft.getInstance().font, this.getMessage(), textX, textY, 0xFFFFFFFF, false);
+            g.drawString(Minecraft.getInstance().font, this.getMessage(), textX, textY, 0xFFFFFFFF, false);
         }
     }
 }
