@@ -10,8 +10,6 @@ public class ModeratorMainScreen extends Screen {
     public ModeratorMainScreen() {
         super(Text.literal("ModHelper - Главное меню"));
     }
-
-    @Override
     protected void init() {
         int centerX = this.width / 2;
         int startY = this.height / 4;
