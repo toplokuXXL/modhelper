@@ -23,8 +23,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class TemplateMod implements ModInitializer {
@@ -161,9 +159,9 @@ public class TemplateMod implements ModInitializer {
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 68, btnWidth, 25,
-                        "§b👁 Спектатор + TP (/tp)",
+                        "§b👁 Следить (/spec)",
                         0xFF162636, 0xFF1F3B54,
-                        btn -> teleportInSpectator(targetName)
+                        btn -> sendCommand("spec " + targetName)
                 ));
 
                 this.addRenderableWidget(new VisualButton(
@@ -178,9 +176,9 @@ public class TemplateMod implements ModInitializer {
 
                 this.addRenderableWidget(new VisualButton(
                         rightX, top + 138, btnWidth, 22,
-                        "§7Режим наблюдателя (/gm 3)",
+                        "§7Режим наблюдателя (/spec)",
                         0xFF1C1C26, 0xFF2A2A38,
-                        btn -> sendCommand("gamemode spectator")
+                        btn -> sendCommand("spec")
                 ));
             } else {
                 daysField = new EditBox(this.font, rightX, top + 38, btnWidth, 20, Component.literal("Дни"));
@@ -214,21 +212,6 @@ public class TemplateMod implements ModInitializer {
                         }
                 ));
             }
-        }
-
-        private void teleportInSpectator(String target) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.getConnection() != null) {
-                mc.getConnection().sendCommand("gamemode spectator");
-                CompletableFuture.delayedExecutor(150, TimeUnit.MILLISECONDS).execute(() ->
-                        mc.execute(() -> {
-                            if (mc.getConnection() != null) {
-                                mc.getConnection().sendCommand("tp " + target);
-                            }
-                        })
-                );
-            }
-            this.onClose();
         }
 
         private void sendCommand(String commandWithoutSlash) {
