@@ -26,6 +26,7 @@ public class ModeratorScreen extends Screen {
         }).dimensions(centerX - 100, startY, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Сделать скриншот"), button -> {
+            // Логика скриншота в разработке
             MinecraftClient.getInstance().setScreen(null);
         }).dimensions(centerX - 100, startY + 30, 200, 20).build());
 
