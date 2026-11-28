@@ -17,6 +17,7 @@ public class ModeratorScreen extends Screen {
         int centerX = this.width / 2;
         int startY = this.height / 4;
 
+        // Кнопка "Кикнуть"
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Кикнуть"), button -> {
             if (this.client != null && this.client.player != null) {
                 this.client.player.networkHandler.sendChatCommand("kick " + targetPlayerName);
@@ -24,12 +25,11 @@ public class ModeratorScreen extends Screen {
             MinecraftClient.getInstance().setScreen(null);
         }).dimensions(centerX - 100, startY, 200, 20).build());
 
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Сделать скриншот"), button -> {
-            MinecraftClient.getInstance().setScreen(null);
-        }).dimensions(centerX - 100, startY + 30, 200, 20).build());
-
+        // Кнопка "Отмена"
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Отмена"), button -> {
             MinecraftClient.getInstance().setScreen(null);
-        }).dimensions(centerX - 100, startY + 60, 200, 20).build());
+        }).dimensions(centerX - 100, startY + 40, 200, 20).build());
     }
+    
+    // Мы полностью убрали метод render(), так как он вызывает ошибки в 1.21.11
 }
