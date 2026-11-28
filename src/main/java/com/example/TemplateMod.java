@@ -10,9 +10,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
@@ -281,25 +280,18 @@ public class TemplateMod implements ModInitializer {
         }
     }
 
-    public static class VisualButton extends AbstractButton {
+    public static class VisualButton extends Button {
         private final int baseColor;
         private final int hoverColor;
-        private final Consumer<VisualButton> onPress;
 
         public VisualButton(int x, int y, int width, int height, String text, int baseColor, int hoverColor, Consumer<VisualButton> onPress) {
-            super(x, y, width, height, Component.literal(text));
+            super(x, y, width, height, Component.literal(text), btn -> onPress.accept((VisualButton) btn), DEFAULT_NARRATION);
             this.baseColor = baseColor;
             this.hoverColor = hoverColor;
-            this.onPress = onPress;
         }
 
         @Override
-        public void onPress() {
-            this.onPress.accept(this);
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             int color = this.isHoveredOrFocused() ? hoverColor : baseColor;
             int borderColor = this.isHoveredOrFocused() ? 0xFF7C4DFF : 0xFF2E2E3E;
 
@@ -309,11 +301,6 @@ public class TemplateMod implements ModInitializer {
             int textX = this.getX() + (this.width - Minecraft.getInstance().font.width(this.getMessage())) / 2;
             int textY = this.getY() + (this.height - 8) / 2;
             graphics.drawString(Minecraft.getInstance().font, this.getMessage(), textX, textY, 0xFFFFFFFF, false);
-        }
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput narration) {
-            this.defaultButtonNarrationText(narration);
         }
     }
 }
