@@ -141,16 +141,20 @@ public class TemplateMod implements ModInitializer {
 
             ScreenMouseEvents.afterMouseDrag(screen).register((scr, click, dragX, dragY, consumed) -> {
                 if (draggingHud && click.button() == 0) {
-                    hudX = (int) Math.max(2, Math.min(scaledWidth - hudW - 2, click.x() - dragOffsetX));
-                    hudY = (int) Math.max(2, Math.min(scaledHeight - hudH - 2, click.y() - dragOffsetY));
+                    hudX = (int) Math.max(2.0, Math.min(scaledWidth - hudW - 2.0, click.x() - dragOffsetX));
+                    hudY = (int) Math.max(2.0, Math.min(scaledHeight - hudH - 2.0, click.y() - dragOffsetY));
+                    return true;
                 }
+                return consumed;
             });
 
             ScreenMouseEvents.afterMouseRelease(screen).register((scr, click, consumed) -> {
                 if (draggingHud && click.button() == 0) {
                     draggingHud = false;
                     saveConfig();
+                    return true;
                 }
+                return consumed;
             });
         });
 
