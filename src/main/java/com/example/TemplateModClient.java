@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 
 public class TemplateModClient implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger("template-mod");
-    
     public static KeyBinding moderatorMenuKey;
 
     @Override
@@ -46,7 +45,7 @@ public class TemplateModClient implements ClientModInitializer {
 
             if (player.isSneaking() && entity instanceof PlayerEntity target && target != client.player) {
                 client.execute(() -> {
-                    client.setScreen(new ModeratorScreen(target.getGameProfile().getName()));
+                    client.setScreen(new ModeratorScreen(target.getName().getString()));
                 });
                 return ActionResult.SUCCESS;
             }
