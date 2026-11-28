@@ -2,20 +2,15 @@
 	"schemaVersion": 1,
 	"id": "template-mod",
 	"version": "${version}",
-	"name": "Template Mod",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"name": "ModHelper",
+	"description": "Moderator helper GUI",
 	"authors": [
-		"Me!"
+		"toplokuXXL"
 	],
-	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
-	},
 	"license": "CC0-1.0",
 	"icon": "assets/template-mod/icon.png",
 	"environment": "*",
 	"entrypoints": {
-			"entrypoints": {
 		"main": [
 			"com.example.TemplateMod"
 		],
@@ -23,16 +18,11 @@
 			"com.example.TemplateModClient"
 		]
 	},
-
-		"main": [
-			"com.example.TemplateMod"
-		]
-	},
 	"mixins": [
 		"template-mod.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=0.20.1",
+		"fabricloader": ">=0.16.0",
 		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
