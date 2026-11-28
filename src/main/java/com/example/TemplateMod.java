@@ -10,14 +10,23 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 public class TemplateMod implements ModInitializer {
     private static KeyMapping openMenuKey;
@@ -33,7 +42,7 @@ public class TemplateMod implements ModInitializer {
                 KeyMapping.Category.MISC
         ));
 
-        // 1. Открытие по Shift + ЛКМ на игрока
+        // 1. Shift + ЛКМ по игроку -> сразу выбирает этого игрока в меню
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() && entity instanceof Player target && player.isShiftKeyDown()) {
                 Minecraft.getInstance().execute(() ->
@@ -44,99 +53,183 @@ public class TemplateMod implements ModInitializer {
             return InteractionResult.PASS;
         });
 
-        // 2. Открытие по клавише R при наведении на игрока
+        // 2. Клавиша R в любой момент -> открывает меню со списком всех игроков
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenuKey.consumeClick()) {
+                if (client.player == null) continue;
+                String target = client.player.getName().getString();
                 if (client.hitResult instanceof EntityHitResult entityHit
-                        && entityHit.getEntity() instanceof Player target) {
-                    client.setScreen(new ModActionScreen(target.getName().getString()));
+                        && entityHit.getEntity() instanceof Player aimedPlayer) {
+                    target = aimedPlayer.getName().getString();
                 }
+                client.setScreen(new ModActionScreen(target));
             }
         });
     }
 
     public static class ModActionScreen extends Screen {
-        private final String targetName;
+        private String targetName;
+        private String searchQuery = "";
         private boolean warnMode = false;
+        private EditBox searchField;
         private EditBox daysField;
         private EditBox reasonField;
+        private int scrollOffset = 0;
 
-        public ModActionScreen(String targetName) {
-            super(Component.literal("Меню модератора"));
-            this.targetName = targetName;
+        public ModActionScreen(String initialTarget) {
+            super(Component.literal("ModHelper Visuals"));
+            this.targetName = initialTarget;
+        }
+
+        private List<String> getFilteredPlayers() {
+            List<String> names = new ArrayList<>();
+            Minecraft mc = Minecraft.getInstance();
+            String query = searchQuery.toLowerCase(Locale.ROOT).trim();
+
+            if (mc.getConnection() != null) {
+                for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+                    String name = info.getProfile().name();
+                    if (query.isEmpty() || name.toLowerCase(Locale.ROOT).contains(query)) {
+                        names.add(name);
+                    }
+                }
+            }
+            names.sort(String.CASE_INSENSITIVE_ORDER);
+            return names;
         }
 
         @Override
         protected void init() {
             this.clearWidgets();
-            int centerX = this.width / 2;
-            int centerY = this.height / 2;
+
+            int totalWidth = 320;
+            int totalHeight = 180;
+            int left = (this.width - totalWidth) / 2;
+            int top = (this.height - totalHeight) / 2;
+
+            // Поле поиска по нику над списком игроков
+            searchField = new EditBox(this.font, left + 8, top + 24, 102, 16, Component.literal("Поиск"));
+            searchField.setHint(Component.literal("Поиск ника..."));
+            searchField.setValue(searchQuery);
+            searchField.setResponder(text -> {
+                this.searchQuery = text;
+                this.scrollOffset = 0;
+                this.rebuildPlayerButtons();
+            });
+            this.addRenderableWidget(searchField);
+
+            rebuildAllButtons(left, top);
+        }
+
+        private void rebuildPlayerButtons() {
+            int totalWidth = 320;
+            int totalHeight = 180;
+            int left = (this.width - totalWidth) / 2;
+            int top = (this.height - totalHeight) / 2;
+            this.clearWidgets();
+            this.addRenderableWidget(searchField);
+            rebuildAllButtons(left, top);
+        }
+
+        private void rebuildAllButtons(int left, int top) {
+            List<String> players = getFilteredPlayers();
+            int maxVisible = 6;
+            if (scrollOffset > Math.max(0, players.size() - maxVisible)) {
+                scrollOffset = Math.max(0, players.size() - maxVisible);
+            }
+
+            // Левая панель: Список игроков
+            for (int i = 0; i < Math.min(maxVisible, players.size()); i++) {
+                String playerName = players.get(i + scrollOffset);
+                boolean isSelected = playerName.equalsIgnoreCase(targetName);
+                int btnY = top + 45 + i * 21;
+
+                this.addRenderableWidget(new VisualButton(
+                        left + 8, btnY, 102, 18,
+                        playerName,
+                        isSelected ? 0xFF6C5CE7 : 0xFF1E1E28,
+                        isSelected ? 0xFF7D6EE8 : 0xFF2B2B3A,
+                        btn -> {
+                            this.targetName = playerName;
+                            this.rebuildPlayerButtons();
+                        }
+                ));
+            }
+
+            // Правая панель: Действия над выбранным игроком
+            int rightX = left + 124;
+            int btnWidth = 186;
 
             if (!warnMode) {
-                this.addRenderableWidget(Button.builder(Component.literal("§cВызвать на СС (/ss)"), button -> {
-                    sendCommand("ss " + targetName);
-                }).bounds(centerX - 85, centerY - 35, 170, 22).build());
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 36, btnWidth, 25,
+                        "§c⚡ Вызвать на СС (/ss)",
+                        0xFF2A1820, 0xFF4A2030,
+                        btn -> sendCommand("ss " + targetName)
+                ));
 
-                this.addRenderableWidget(Button.builder(Component.literal("§bТелепорт (/tp)"), button -> {
-                    sendCommand("tp " + targetName);
-                }).bounds(centerX - 85, centerY - 8, 170, 22).build());
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 68, btnWidth, 25,
+                        "§b👁 Спектатор + TP (/tp)",
+                        0xFF162636, 0xFF1F3B54,
+                        btn -> teleportInSpectator(targetName)
+                ));
 
-                this.addRenderableWidget(Button.builder(Component.literal("§eВыдать Warn (/warn)"), button -> {
-                    this.warnMode = true;
-                    this.init();
-                }).bounds(centerX - 85, centerY + 19, 170, 22).build());
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 100, btnWidth, 25,
+                        "§e⚠ Выдать Warn (/warn)",
+                        0xFF2E2616, 0xFF4D3E1E,
+                        btn -> {
+                            this.warnMode = true;
+                            this.rebuildPlayerButtons();
+                        }
+                ));
+
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 138, btnWidth, 22,
+                        "§7Режим наблюдателя (/gm 3)",
+                        0xFF1C1C26, 0xFF2A2A38,
+                        btn -> sendCommand("gamemode spectator")
+                ));
             } else {
-                daysField = new EditBox(this.font, centerX - 85, centerY - 32, 170, 20, Component.literal("Дни"));
-                daysField.setHint(Component.literal("Сколько дней (например: 7d)"));
+                daysField = new EditBox(this.font, rightX, top + 38, btnWidth, 20, Component.literal("Дни"));
+                daysField.setHint(Component.literal("Срок (напр: 7d или 7)"));
                 this.addRenderableWidget(daysField);
 
-                reasonField = new EditBox(this.font, centerX - 85, centerY - 6, 170, 20, Component.literal("Причина"));
+                reasonField = new EditBox(this.font, rightX, top + 68, btnWidth, 20, Component.literal("Причина"));
                 reasonField.setHint(Component.literal("Причина варна..."));
                 this.addRenderableWidget(reasonField);
 
-                this.addRenderableWidget(Button.builder(Component.literal("§aВыдать Warn"), button -> {
-                    String days = daysField.getValue().trim();
-                    String reason = reasonField.getValue().trim();
-                    if (!days.isEmpty() && !reason.isEmpty()) {
-                        sendCommand("warn " + targetName + " " + days + " " + reason);
-                    }
-                }).bounds(centerX - 85, centerY + 22, 110, 20).build());
+                this.addRenderableWidget(new VisualButton(
+                        rightX, top + 100, 120, 24,
+                        "§a✔ Выдать Warn",
+                        0xFF163322, 0xFF1E4D32,
+                        btn -> {
+                            String days = daysField.getValue().trim();
+                            String reason = reasonField.getValue().trim();
+                            if (!days.isEmpty() && !reason.isEmpty()) {
+                                sendCommand("warn " + targetName + " " + days + " " + reason);
+                            }
+                        }
+                ));
 
-                this.addRenderableWidget(Button.builder(Component.literal("Назад"), button -> {
-                    this.warnMode = false;
-                    this.init();
-                }).bounds(centerX + 30, centerY + 22, 55, 20).build());
+                this.addRenderableWidget(new VisualButton(
+                        rightX + 126, top + 100, 60, 24,
+                        "Назад",
+                        0xFF252530, 0xFF353545,
+                        btn -> {
+                            this.warnMode = false;
+                            this.rebuildPlayerButtons();
+                        }
+                ));
             }
         }
 
-        private void sendCommand(String commandWithoutSlash) {
+        private void teleportInSpectator(String target) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null) {
-                mc.getConnection().sendCommand(commandWithoutSlash);
-            }
-            this.onClose();
-        }
-
-        @Override
-        public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            this.renderBackground(graphics, mouseX, mouseY, delta);
-            int centerX = this.width / 2;
-            int centerY = this.height / 2;
-            int boxWidth = 196;
-            int boxHeight = 115;
-            int left = centerX - boxWidth / 2;
-            int top = centerY - boxHeight / 2 - 5;
-
-            graphics.fill(left, top, left + boxWidth, top + boxHeight, 0xCC121218);
-            graphics.renderOutline(left, top, boxWidth, boxHeight, 0xFF6C5CE7);
-            graphics.drawCenteredString(this.font, Component.literal("Игрок: §f§l" + targetName), centerX, top + 8, 0xFFA29BFE);
-
-            super.render(graphics, mouseX, mouseY, delta);
-        }
-
-        @Override
-        public boolean isPauseScreen() {
-            return false;
-        }
-    }
-}
+                mc.getConnection().sendCommand("gamemode spectator");
+                CompletableFuture.delayedExecutor(150, TimeUnit.MILLISECONDS).execute(() ->
+                        mc.execute(() -> {
+                            if (mc.getConnection() != null) {
+                                mc.getConnection().sendCommand("tp " + target);
