@@ -16,6 +16,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -63,7 +64,7 @@ public class TemplateMod implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         loadCfg();
-        menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.toplokudlc.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.toplokudlc"));
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.toplokudlc.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, KeyMapping.Category.MISC));
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.player == null || mc.level == null) return;
@@ -100,7 +101,9 @@ public class TemplateMod implements ClientModInitializer {
                 }
             }
 
-            if (customTime >= 0) mc.level.setDayTime(customTime, true);
+            if (customTime >= 0 && mc.level.getLevelData() instanceof ClientLevel.ClientLevelData data) {
+                data.setDayTime((long) customTime);
+            }
             if (target != null && (System.currentTimeMillis() - targetTime > 3500 || !target.isAlive())) target = null;
         });
 
