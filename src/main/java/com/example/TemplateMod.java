@@ -25,12 +25,14 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.lwjgl.glfw.GLFW;
-
+import net.fabricmc.api.ModInitializer;
 import java.io.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-
+public class TemplateMod implements ModInitializer, ClientModInitializer {
+    @Override
+    public void onInitialize() {}
 public class TemplateMod implements ClientModInitializer {
     private static final File CFG = FabricLoader.getInstance().getConfigDir().resolve("toplokudlc.properties").toFile();
     private static KeyMapping menuKey;
