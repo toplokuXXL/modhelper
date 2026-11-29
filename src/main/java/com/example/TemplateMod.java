@@ -67,6 +67,10 @@ public class TemplateMod implements ModInitializer {
     private static final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private static final Map<UUID, Long> lastMoveTime = new HashMap<>();
     public static String lastReportLog = "";
+    public static String lastMuteCmd = "";
+
+    public record MuteLogEntry(String time, String target, String cmd, String fullLog) {}
+    public static final List<MuteLogEntry> MUTE_HISTORY = new ArrayList<>();
     public static final int[] ACCENT_PALETTE = {
             0xFFFFFFFF,
             0xFF38BDF8,
@@ -88,14 +92,48 @@ public class TemplateMod implements ModInitializer {
             {0xFFE0B8AE, 0xFFE8C4BA, 0xFFF2D6CE, 0xFFF2D6CE, 0xFFF2D6CE, 0xFFF2D6CE, 0xFFE8C4BA, 0xFFE0B8AE}
     };
 
+    private static final int[][] CUSTOM_SKIN_HAT = {
+            {0xFFFFFFFF, 0xFFFFFFFF, 0xFFF2F4F8, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF2F4F8, 0xFFFFFFFF, 0xFFFFFFFF},
+            {0xFFFFFFFF, 0xFFF2F4F8, 0xFFFFFFFF, 0xFFF2F4F8, 0xFFF2F4F8, 0xFFFFFFFF, 0xFFF2F4F8, 0xFFFFFFFF},
+            {0xFFF2F4F8, 0xFFFFFFFF, 0x00000000, 0xFFF2F4F8, 0x00000000, 0x00000000, 0xFFFFFFFF, 0xFFF2F4F8},
+            {0xFFFFFFFF, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFFFFFFFF},
+            {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000},
+            {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000},
+            {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000},
+            {0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000}
+    };
+
     public static void drawCustomHead(GuiGraphics g, int x, int y, int size) {
         int step = Math.max(1, size / 8);
+        int fullSize = step * 8;
+
         for (int row = 0; row < 8; row++) {
             for (int col = 0; col < 8; col++) {
-                g.fill(x + col * step, y + row * step, x + (col + 1) * step, y + (row + 1) * step, CUSTOM_SKIN_HEAD[row][col]);
+                int px = x + col * step;
+                int py = y + row * step;
+                g.fill(px, py, px + step, py + step, CUSTOM_SKIN_HEAD[row][col]);
             }
         }
-        g.renderOutline(x - 1, y - 1, step * 8 + 2, step * 8 + 2, 0x88000000);
+
+        int voxOffset = Math.max(1, step / 2);
+        for (int row = 0; row < 8; row++) {
+            for (int col = 0; col < 8; col++) {
+                int hatColor = CUSTOM_SKIN_HAT[row][col];
+                if (hatColor != 0) {
+                    int px = x + col * step;
+                    int py = y + row * step;
+                    g.fill(px + 1, py + step, px + step + 1, py + step + Math.max(1, voxOffset), 0x55000000);
+                    int vx1 = px - (col == 0 ? 1 : 0);
+                    int vy1 = py - (row == 0 ? 1 : 0);
+                    int vx2 = px + step + (col == 7 ? 1 : 0);
+                    int vy2 = py + step;
+                    g.fill(vx1, vy1, vx2, vy2, hatColor);
+                    g.fill(vx1, vy2 - 1, vx2, vy2, 0xFFD6DCE8);
+                }
+            }
+        }
+
+        g.renderOutline(x - 1, y - 1, fullSize + 2, fullSize + 2, 0xAA000000);
     }
 
     public static int getLeftCps() {
@@ -123,7 +161,6 @@ public class TemplateMod implements ModInitializer {
         Long last = lastMoveTime.get(uuid);
         return last != null && (System.currentTimeMillis() - last) > 60_000L;
     }
-
     public static int getPulseColor1() {
         return ACCENT_PALETTE[Math.max(0, Math.min(ACCENT_PALETTE.length - 1, themeIndex))];
     }
@@ -149,6 +186,7 @@ public class TemplateMod implements ModInitializer {
         int b = (int) ((c1 & 0xFF) * (1 - wave) + (c2 & 0xFF) * wave);
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
+
     private static Path getConfigPath() {
         return FabricLoader.getInstance().getConfigDir().resolve("toplokudlc.properties");
     }
@@ -373,6 +411,7 @@ public class TemplateMod implements ModInitializer {
             cx += 10;
             graphics.drawString(mc.font, Component.literal(time), cx, cy, 0xFFFFFFFF, false);
         }
+
         if (showKeystrokes) {
             drawModernKey(graphics, mc, ksX + 22, ksY, 20, 17, "W", null, mc.options.keyUp.isDown(), pulseMain, hudBg);
             drawModernKey(graphics, mc, ksX, ksY + 19, 20, 17, "A", null, mc.options.keyLeft.isDown(), pulseMain, hudBg);
@@ -450,7 +489,7 @@ public class TemplateMod implements ModInitializer {
     public static class ModActionScreen extends Screen {
         private String targetName;
         private String searchQuery = "";
-        private int activeTab = 0;
+        private int activeTab = 0; // 0=Обзор, 1=Правила, 2=Муты, 3=Мир & HUD
         private int expandedGroup = 0;
         private int sortMode = 0;
         private boolean onlyStaff = false;
@@ -458,6 +497,7 @@ public class TemplateMod implements ModInitializer {
         private String pendingActionTemplate = "";
         private EditBox searchField;
         private int scrollOffset = 0;
+        private int muteScrollOffset = 0;
 
         public ModActionScreen(String initialTarget) {
             super(Component.literal(MOD_TITLE));
@@ -510,17 +550,19 @@ public class TemplateMod implements ModInitializer {
                 ssAutoMsgTicks = 120;
             }
 
-            // Копирование команды мута и лога в буфер обмена
-            if (low.startsWith("mute") || low.startsWith("tempmute")) {
+            if (low.startsWith("mute") || low.startsWith("tempmute") || low.startsWith("ipmute")) {
                 String modName = mc.player.getGameProfile().name();
                 String time = LocalDateTime.now().format(LOG_FMT);
+                String shortTime = LocalTime.now().format(TIME_FMT);
+                lastMuteCmd = "/" + cmd;
                 lastReportLog = "/" + cmd + " | [" + time + "] [" + MOD_TITLE + "] Модер: " + modName + " -> Нарушитель: " + targetName;
+                MUTE_HISTORY.add(0, new MuteLogEntry(shortTime, targetName, lastMuteCmd, lastReportLog));
+                if (MUTE_HISTORY.size() > 50) MUTE_HISTORY.remove(MUTE_HISTORY.size() - 1);
                 mc.keyboardHandler.setClipboard(lastReportLog);
                 copiedToast = true;
-                mc.player.displayClientMessage(Component.literal("§a[ToplokuDLC] Мут выдан! Команда и лог скопированы в буфер."), false);
+                mc.player.displayClientMessage(Component.literal("§a[ToplokuDLC] Мут выдан и добавлен в раздел «Муты» (лог скопирован)."), false);
             }
 
-            // Авто-скрытие меню после выполнения любой команды
             this.onClose();
         }
 
@@ -543,8 +585,13 @@ public class TemplateMod implements ModInitializer {
                 activeTab = 1;
                 rebuildAll();
             }));
-            this.addRenderableWidget(new SidebarTabButton(left + 6, top + 80, 76, 17, "✦  Мир & HUD", activeTab == 2, btn -> {
+            this.addRenderableWidget(new SidebarTabButton(left + 6, top + 80, 76, 17, "📜  Муты", activeTab == 2, btn -> {
                 activeTab = 2;
+                copiedToast = false;
+                rebuildAll();
+            }));
+            this.addRenderableWidget(new SidebarTabButton(left + 6, top + 100, 76, 17, "✦  Мир & HUD", activeTab == 3, btn -> {
+                activeTab = 3;
                 rebuildAll();
             }));
 
@@ -652,8 +699,7 @@ public class TemplateMod implements ModInitializer {
                         rebuildAll();
                     }));
                 }
-            }
-            else if (activeTab == 1) {
+            } else if (activeTab == 1) {
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 24, cardW - 12, 17, "§c# Читы (30d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 30d 3.1")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 44, cardW - 12, 17, "§c# Призн. (20d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 20d 3.1")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 64, cardW - 12, 17, "§c# Обход (ipban 60d)", 0xFFEF4444, btn -> stagePreset("ipban {target} 60d 3.2")));
@@ -677,7 +723,78 @@ public class TemplateMod implements ModInitializer {
                         rebuildAll();
                     }));
                 }
-            } else if (activeTab == 2) {
+            }
+            else if (activeTab == 2) {
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 22, cardW - 12, 16, "§f4.4 Флуд (15m)", accent, btn -> stagePreset("mute {target} 15m 4.4")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 40, cardW - 12, 16, "§f4.2 Оск. (30m)", accent, btn -> stagePreset("mute {target} 30m 4.2")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 58, cardW - 12, 16, "§f4.3 Родные (1d)", accent, btn -> stagePreset("mute {target} 1d 4.3")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 76, cardW - 12, 16, "§f4.1 Рекл. (30m)", accent, btn -> stagePreset("mute {target} 30m 4.1")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 94, cardW - 12, 16, "§f4.5 Розжиг (6h)", accent, btn -> stagePreset("mute {target} 6h 4.5")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 112, cardW - 12, 16, "§f4.6 Войс (15m)", accent, btn -> stagePreset("mute {target} 15m 4.6")));
+
+                if (!pendingActionTemplate.isEmpty()) {
+                    this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 146, 74, 18, "§a✔ Выдать", 0xFF10B981, btn -> {
+                        String cmd = getResolvedPendingCommand();
+                        pendingActionTemplate = "";
+                        sendCommand(cmd);
+                    }));
+                    this.addRenderableWidget(new SystemButton(c1X + 83, cardTop + 146, 19, 18, "§c✕", 0xFFEF4444, btn -> {
+                        pendingActionTemplate = "";
+                        rebuildAll();
+                    }));
+                } else {
+                    this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 146, cardW - 12, 18, "§f📋 Коп. шаблон", accent, btn -> {
+                        Minecraft.getInstance().keyboardHandler.setClipboard("/mute " + targetName + " 15m 4.4");
+                        copiedToast = true;
+                        rebuildAll();
+                    }));
+                }
+
+                int maxMutes = 7;
+                if (muteScrollOffset > Math.max(0, MUTE_HISTORY.size() - maxMutes)) {
+                    muteScrollOffset = Math.max(0, MUTE_HISTORY.size() - maxMutes);
+                }
+                for (int i = 0; i < Math.min(maxMutes, MUTE_HISTORY.size()); i++) {
+                    MuteLogEntry entry = MUTE_HISTORY.get(i + muteScrollOffset);
+                    String btnText = "§7[" + entry.time() + "] §f" + entry.target();
+                    this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 22 + i * 22, cardW - 12, 20, btnText, accent, btn -> {
+                        Minecraft.getInstance().keyboardHandler.setClipboard(entry.fullLog());
+                        copiedToast = true;
+                        rebuildAll();
+                    }));
+                }
+
+                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 24, rightCardW - 16, 18, "§f📋 Посл. команда", accent, btn -> {
+                    String txt = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 15m 4.4" : lastMuteCmd;
+                    Minecraft.getInstance().keyboardHandler.setClipboard(txt);
+                    copiedToast = true;
+                    rebuildAll();
+                }));
+                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 46, rightCardW - 16, 18, "§f📋 Посл. лог", accent, btn -> {
+                    String txt = lastReportLog.isEmpty() ? "[" + LocalTime.now().format(TIME_FMT) + "] Мут: " + targetName : lastReportLog;
+                    Minecraft.getInstance().keyboardHandler.setClipboard(txt);
+                    copiedToast = true;
+                    rebuildAll();
+                }));
+                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 68, rightCardW - 16, 18, "§b📚 Все муты (" + MUTE_HISTORY.size() + ")", accent, btn -> {
+                    if (!MUTE_HISTORY.isEmpty()) {
+                        StringBuilder sb = new StringBuilder();
+                        for (MuteLogEntry e : MUTE_HISTORY) {
+                            if (!sb.isEmpty()) sb.append("\n");
+                            sb.append(e.fullLog());
+                        }
+                        Minecraft.getInstance().keyboardHandler.setClipboard(sb.toString());
+                        copiedToast = true;
+                        rebuildAll();
+                    }
+                }));
+                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 90, rightCardW - 16, 18, "§c🗑 Очистить лог", 0xFFEF4444, btn -> {
+                    MUTE_HISTORY.clear();
+                    muteScrollOffset = 0;
+                    copiedToast = false;
+                    rebuildAll();
+                }));
+            } else if (activeTab == 3) {
                 this.addRenderableWidget(new SwitchRowButton(c1X + 6, cardTop + 24, cardW - 12, 18, "Watermark", showHud, accent, btn -> {
                     showHud = !showHud; saveConfig(); rebuildAll();
                 }));
@@ -706,7 +823,6 @@ public class TemplateMod implements ModInitializer {
                 }
             }
         }
-
         @Override
         public void render(GuiGraphics g, int mx, int my, float delta) {
             g.fill(0, 0, this.width, this.height, 0x88050508);
@@ -757,6 +873,24 @@ public class TemplateMod implements ModInitializer {
                 } else {
                     g.drawString(this.font, Component.literal("§7Выберите пункт"), c3X + 8, cardTop + 26, -1, false);
                 }
+            } else if (activeTab == 2) {
+                g.drawString(this.font, Component.literal("§bВыдать мут (4.x)"), c1X + 6, cardTop + 6, -1, false);
+                g.drawString(this.font, Component.literal("§fЖурнал (" + MUTE_HISTORY.size() + ")"), c2X + 6, cardTop + 6, -1, false);
+                g.drawString(this.font, Component.literal("§fКопирование"), c3X + 8, cardTop + 6, -1, false);
+
+                if (!pendingActionTemplate.isEmpty()) {
+                    String prev = "/" + getResolvedPendingCommand();
+                    g.drawString(this.font, Component.literal("§e" + (prev.length() > 17 ? prev.substring(0, 16) + ".." : prev)), c1X + 6, cardTop + 134, -1, false);
+                }
+                if (MUTE_HISTORY.isEmpty()) {
+                    g.drawString(this.font, Component.literal("§7Пока пусто"), c2X + 20, cardTop + 85, -1, false);
+                }
+                if (copiedToast) {
+                    g.drawString(this.font, Component.literal("§a✔ В буфере обмена!"), c3X + 8, cardTop + 120, -1, false);
+                }
+                if (!lastMuteCmd.isEmpty()) {
+                    g.drawString(this.font, Component.literal("§7Посл: §f" + (lastMuteCmd.length() > 15 ? lastMuteCmd.substring(0, 14) + ".." : lastMuteCmd)), c3X + 8, cardTop + 136, -1, false);
+                }
             } else {
                 g.drawString(this.font, Component.literal("§fЭлементы HUD"), c1X + 6, cardTop + 6, -1, false);
                 g.drawString(this.font, Component.literal("§fВремя суток"), c2X + 6, cardTop + 6, -1, false);
@@ -772,6 +906,11 @@ public class TemplateMod implements ModInitializer {
             if (activeTab == 0) {
                 int maxScroll = Math.max(0, getFilteredPlayerInfos().size() - 6);
                 scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) vAmt));
+                rebuildAll();
+                return true;
+            } else if (activeTab == 2) {
+                int maxScroll = Math.max(0, MUTE_HISTORY.size() - 7);
+                muteScrollOffset = Math.max(0, Math.min(maxScroll, muteScrollOffset - (int) vAmt));
                 rebuildAll();
                 return true;
             }
