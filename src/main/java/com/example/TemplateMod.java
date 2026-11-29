@@ -299,7 +299,8 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof ChatScreen) {
-                ScreenMouseEvents.afterMouseClick(screen).register((scr, mx, my, button) -> {
+                ScreenMouseEvents.afterMouseClick(screen).register((scr, event, consumed) -> {
+                    double mx = event.x(), my = event.y();
                     if (showHud && mx >= hudX && mx <= hudX + hudW && my >= hudY && my <= hudY + hudH) {
                         draggingWidget = 1; dragOffsetX = mx - hudX; dragOffsetY = my - hudY;
                     } else if (showKeystrokes && mx >= ksX && mx <= ksX + 64 && my >= ksY && my <= ksY + 57) {
@@ -307,20 +308,20 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                     } else if (showTargetHud && mx >= thX && mx <= thX + 124 && my >= thY && my <= thY + 32) {
                         draggingWidget = 3; dragOffsetX = mx - thX; dragOffsetY = my - thY;
                     }
-                    return true;
+                    return consumed;
                 });
-                ScreenMouseEvents.afterMouseRelease(screen).register((scr, mx, my, button) -> {
+                ScreenMouseEvents.afterMouseRelease(screen).register((scr, event, consumed) -> {
                     if (draggingWidget != 0) {
                         draggingWidget = 0;
                         saveConfig();
                     }
-                    return true;
+                    return consumed;
                 });
-                ScreenMouseEvents.afterMouseDrag(screen).register((scr, mx, my, button, dx, dy) -> {
-                    if (draggingWidget == 1) { hudX = (int) (mx - dragOffsetX); hudY = (int) (my - dragOffsetY); }
-                    else if (draggingWidget == 2) { ksX = (int) (mx - dragOffsetX); ksY = (int) (my - dragOffsetY); }
-                    else if (draggingWidget == 3) { thX = (int) (mx - dragOffsetX); thY = (int) (my - dragOffsetY); }
-                    return true;
+                ScreenMouseEvents.afterMouseDrag(screen).register((scr, event, dx, dy, consumed) -> {
+                    if (draggingWidget == 1) { hudX = (int) (event.x() - dragOffsetX); hudY = (int) (event.y() - dragOffsetY); }
+                    else if (draggingWidget == 2) { ksX = (int) (event.x() - dragOffsetX); ksY = (int) (event.y() - dragOffsetY); }
+                    else if (draggingWidget == 3) { thX = (int) (event.x() - dragOffsetX); thY = (int) (event.y() - dragOffsetY); }
+                    return consumed;
                 });
             }
         });
