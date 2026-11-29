@@ -19,7 +19,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
@@ -233,7 +232,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (mc.player == null || mc.level == null) return;
 
-            // Открытие меню на R (или fallback по GLFW_KEY_R, если бинд не сработал)
             while (openMenuKey.consumeClick()) {
                 String preTarget = (mc.crosshairPickEntity instanceof Player p)
                         ? p.getGameProfile().name()
@@ -241,7 +239,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 mc.setScreen(new ModActionScreen(preTarget));
             }
 
-            // Надёжный Shift + ЛКМ по игроку (работает в любом режиме, включая /spec)
             long win = GLFW.glfwGetCurrentContext();
             if (mc.screen == null && win != 0) {
                 boolean lDown = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
@@ -255,13 +252,11 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 prevShiftLmbDown = false;
             }
 
-            // Авто-сообщение после /ss через 6 секунд (120 тиков)
             if (ssAutoMsgTicks > 0 && --ssAutoMsgTicks == 0) {
                 mc.player.connection.sendChat("Привет! Ты вызван на проверку, у тебя есть 5 минут отправить мне айди одной из программ: AnyDesk/RuDesktop/Rustdesk. Проверки через дискорд мы не проводим. Неадекватное поведение/Игнорирование влечет за собой бан.");
                 ssAutoMsgTicks = -1;
             }
 
-            // Трекинг AFK игроков
             for (Player p : mc.level.players()) {
                 UUID id = p.getUUID();
                 Vec3 pos = p.position();
@@ -272,7 +267,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 }
             }
 
-            // Рабочая кастомная погода (0=Сервер, 1=Ясно, 2=Дождь, 3=Гроза, 4=Снег)
             if (customWeather > 0) {
                 mc.level.setRainLevel(customWeather == 1 ? 0.0f : 1.0f);
                 mc.level.setThunderLevel(customWeather == 3 ? 1.0f : 0.0f);
@@ -289,7 +283,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 }
             }
 
-            // Рабочее кастомное время суток (0=Сервер, 1=День, 2=Закат, 3=Ночь)
             if (customTime > 0 && mc.level.getLevelData() instanceof ClientLevel.ClientLevelData data) {
                 long ticks = switch (customTime) {
                     case 1 -> 1000L;
@@ -306,8 +299,7 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
 
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof ChatScreen) {
-                ScreenMouseEvents.afterMouseClick(screen).register((scr, event) -> {
-                    double mx = event.x(), my = event.y();
+                ScreenMouseEvents.afterMouseClick(screen).register((scr, mx, my, button) -> {
                     if (showHud && mx >= hudX && mx <= hudX + hudW && my >= hudY && my <= hudY + hudH) {
                         draggingWidget = 1; dragOffsetX = mx - hudX; dragOffsetY = my - hudY;
                     } else if (showKeystrokes && mx >= ksX && mx <= ksX + 64 && my >= ksY && my <= ksY + 57) {
@@ -315,17 +307,20 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                     } else if (showTargetHud && mx >= thX && mx <= thX + 124 && my >= thY && my <= thY + 32) {
                         draggingWidget = 3; dragOffsetX = mx - thX; dragOffsetY = my - thY;
                     }
+                    return true;
                 });
-                ScreenMouseEvents.afterMouseRelease(screen).register((scr, event) -> {
+                ScreenMouseEvents.afterMouseRelease(screen).register((scr, mx, my, button) -> {
                     if (draggingWidget != 0) {
                         draggingWidget = 0;
                         saveConfig();
                     }
+                    return true;
                 });
-                ScreenMouseEvents.afterMouseDrag(screen).register((scr, event, dx, dy) -> {
-                    if (draggingWidget == 1) { hudX = (int) (event.x() - dragOffsetX); hudY = (int) (event.y() - dragOffsetY); }
-                    else if (draggingWidget == 2) { ksX = (int) (event.x() - dragOffsetX); ksY = (int) (event.y() - dragOffsetY); }
-                    else if (draggingWidget == 3) { thX = (int) (event.x() - dragOffsetX); thY = (int) (event.y() - dragOffsetY); }
+                ScreenMouseEvents.afterMouseDrag(screen).register((scr, mx, my, button, dx, dy) -> {
+                    if (draggingWidget == 1) { hudX = (int) (mx - dragOffsetX); hudY = (int) (my - dragOffsetY); }
+                    else if (draggingWidget == 2) { ksX = (int) (mx - dragOffsetX); ksY = (int) (my - dragOffsetY); }
+                    else if (draggingWidget == 3) { thX = (int) (mx - dragOffsetX); thY = (int) (my - dragOffsetY); }
+                    return true;
                 });
             }
         });
@@ -544,12 +539,10 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
             if (mc.player == null || mc.player.connection == null) return;
             mc.player.connection.sendCommand(cmd);
 
-            // Авто-запуск сообщения через 6 сек при вызове на /ss
             if (cmd.toLowerCase(Locale.ROOT).startsWith("ss ")) {
                 ssAutoMsgTicks = 120;
             }
 
-            // Авто-копирование команды мута и лога в буфер обмена
             String low = cmd.toLowerCase(Locale.ROOT);
             if (low.startsWith("mute ") || low.startsWith("tempmute ")) {
                 String modName = mc.player.getGameProfile().name();
@@ -695,7 +688,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 }
             }
             else if (activeTab == 1) {
-                // Колонка 1: Баны / Варны (3.x)
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 24, cardW - 12, 17, "§c# Читы (30d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 30d 3.1")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 44, cardW - 12, 17, "§c# Призн. (20d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 20d 3.1")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 64, cardW - 12, 17, "§c# Обход (60d 3.2)", 0xFFEF4444, btn -> stagePreset("ban {target} 60d 3.2")));
@@ -703,13 +695,11 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 104, 46, 17, "§e# Кик 3.6", 0xFFF59E0B, btn -> stagePreset("kick {target} 3.6")));
                 this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 104, 47, 17, "§c# 15m 3.6", 0xFFEF4444, btn -> stagePreset("ban {target} 15m 3.6")));
 
-                // Колонка 2: Муты (4.x)
                 this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 17, "§f# Флуд (15m 4.4)", accent, btn -> stagePreset("mute {target} 15m 4.4")));
                 this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 44, cardW - 12, 17, "§f# Оск. (30m 4.2)", accent, btn -> stagePreset("mute {target} 30m 4.2")));
                 this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 64, cardW - 12, 17, "§f# Реклама (30m 4.1)", accent, btn -> stagePreset("mute {target} 30m 4.1")));
                 this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 84, cardW - 12, 17, "§f# Войс (15m 4.6)", accent, btn -> stagePreset("mute {target} 15m 4.6")));
 
-                // Колонка 3: Подтверждение выбранного тега
                 if (!pendingActionTemplate.isEmpty()) {
                     this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 72, rightCardW - 16, 19, "§a✔ Выдать наказание", 0xFF10B981, btn -> {
                         String cmd = getResolvedPendingCommand();
@@ -723,7 +713,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                     }));
                 }
             } else if (activeTab == 2) {
-                // Колонка 1: HUD переключатели
                 this.addRenderableWidget(new SwitchRowButton(c1X + 6, cardTop + 24, cardW - 12, 18, "Watermark", showHud, accent, btn -> {
                     showHud = !showHud; saveConfig(); rebuildAll();
                 }));
@@ -737,7 +726,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                     transparentMode = !transparentMode; saveConfig(); rebuildAll();
                 }));
 
-                // Колонка 2: Мир и FPS Boost
                 String[] wNames = {"Сервер", "Ясно", "Дождь", "Гроза", "Снег"};
                 this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 18, "§f☁ Погода: " + wNames[customWeather], accent, btn -> {
                     customWeather = (customWeather + 1) % 5; saveConfig(); rebuildAll();
@@ -750,7 +738,6 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                     applyFpsBoost(Minecraft.getInstance(), !fpsBoost); saveConfig(); rebuildAll();
                 }));
 
-                // Колонка 3: Выбор акцентного цвета (ColorSwatchButton)
                 for (int i = 0; i < ACCENT_PALETTE.length; i++) {
                     final int idx = i;
                     int sx = c3X + 8 + (i % 4) * 28;
@@ -770,13 +757,11 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
             int p1 = getAnimatedPulseColor(0.0f);
             int p2 = getAnimatedPulseColor(1.5f);
 
-            // Главное окно и верхняя шапка
             drawCleanBox(g, left, top, w, h, 0xF50B0B0F, 0xFF1F1F28);
             g.fillGradient(left + 1, top + 1, left + w - 1, top + 3, p1, p2);
             drawCustomHead(g, left + 10, top + 8, 16);
             g.drawString(this.font, Component.literal("§f§l" + MOD_TITLE + " §8| §7Цель: §f" + targetName), left + 32, top + 12, -1, false);
 
-            // Боковая панель
             drawCleanBox(g, left + 4, top + 34, 80, h - 40, 0xFF0E0E14, 0xFF1A1A22);
 
             int c1X = left + 92, c2X = left + 206, c3X = left + 320;
@@ -922,6 +907,7 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
             g.drawCenteredString(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, -1);
         }
     }
+
     public static class SwitchRowButton extends Button {
         private final boolean enabledState;
         private final int accentColor;
