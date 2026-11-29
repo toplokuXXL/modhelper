@@ -2,6 +2,7 @@ package com.example;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -25,15 +26,16 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.lwjgl.glfw.GLFW;
-import net.fabricmc.api.ModInitializer;
+
 import java.io.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+
 public class TemplateMod implements ModInitializer, ClientModInitializer {
     @Override
     public void onInitialize() {}
-public class TemplateMod implements ClientModInitializer {
+
     private static final File CFG = FabricLoader.getInstance().getConfigDir().resolve("toplokudlc.properties").toFile();
     private static KeyMapping menuKey;
 
