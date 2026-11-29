@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.CloudStatus;
-import net.minecraft.client.GraphicsStatus;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -73,7 +72,8 @@ public class TemplateMod implements ClientModInitializer {
             long win = GLFW.glfwGetCurrentContext();
             if (mc.screen == null && win != 0) {
                 boolean lDown = GLFW.glfwGetMouseButton(win, 0) == 1;
-                if (lDown && Screen.hasShiftDown() && !prevShiftLmb && mc.crosshairPickEntity instanceof Player p) {
+                boolean shiftDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == 1 || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == 1;
+                if (lDown && shiftDown && !prevShiftLmb && mc.crosshairPickEntity instanceof Player p) {
                     mc.setScreen(new ModMenu(p.getGameProfile().name()));
                 }
                 prevShiftLmb = lDown;
@@ -100,7 +100,7 @@ public class TemplateMod implements ClientModInitializer {
                 }
             }
 
-            if (customTime >= 0) mc.level.setDayTime(customTime);
+            if (customTime >= 0) mc.level.setDayTime(customTime, true);
             if (target != null && (System.currentTimeMillis() - targetTime > 3500 || !target.isAlive())) target = null;
         });
 
@@ -109,7 +109,6 @@ public class TemplateMod implements ClientModInitializer {
 
     private static void applyFpsBoost(Minecraft mc, boolean enable) {
         if (mc == null || mc.options == null) return;
-        mc.options.graphicsMode().set(enable ? GraphicsStatus.FAST : GraphicsStatus.FANCY);
         mc.options.particles().set(enable ? ParticleStatus.MINIMAL : ParticleStatus.ALL);
         mc.options.cloudStatus().set(enable ? CloudStatus.OFF : CloudStatus.FANCY);
         mc.options.entityShadows().set(!enable);
@@ -213,17 +212,17 @@ public class TemplateMod implements ClientModInitializer {
         try (FileInputStream in = new FileInputStream(CFG)) {
             Properties p = new Properties();
             p.load(in);
-            String[] pos = p.getProperty("pos", "10,10,10,40,150,150").split(",");
-            if (pos.length >= 6) {
-                wmX = Integer.parseInt(pos); wmY = Integer.parseInt(pos);
-                ksX = Integer.parseInt(pos); ksY = Integer.parseInt(pos);
-                thX = Integer.parseInt(pos); thY = Integer.parseInt(pos);
+            List<String> pos = Arrays.asList(p.getProperty("pos", "10,10,10,40,150,150").split(","));
+            if (pos.size() >= 6) {
+                wmX = Integer.parseInt(pos.get(0)); wmY = Integer.parseInt(pos.get(1));
+                ksX = Integer.parseInt(pos.get(2)); ksY = Integer.parseInt(pos.get(3));
+                thX = Integer.parseInt(pos.get(4)); thY = Integer.parseInt(pos.get(5));
             }
-            String[] fl = p.getProperty("flags", "true,true,true,false,0,-1").split(",");
-            if (fl.length >= 6) {
-                showWm = Boolean.parseBoolean(fl); showKs = Boolean.parseBoolean(fl);
-                showTh = Boolean.parseBoolean(fl); fpsBoost = Boolean.parseBoolean(fl);
-                weatherMode = Integer.parseInt(fl); customTime = Integer.parseInt(fl);
+            List<String> fl = Arrays.asList(p.getProperty("flags", "true,true,true,false,0,-1").split(","));
+            if (fl.size() >= 6) {
+                showWm = Boolean.parseBoolean(fl.get(0)); showKs = Boolean.parseBoolean(fl.get(1));
+                showTh = Boolean.parseBoolean(fl.get(2)); fpsBoost = Boolean.parseBoolean(fl.get(3));
+                weatherMode = Integer.parseInt(fl.get(4)); customTime = Integer.parseInt(fl.get(5));
             }
         } catch (Exception ignored) {}
     }
@@ -307,7 +306,12 @@ public class TemplateMod implements ClientModInitializer {
                         gui.drawCenteredString(font, "Отмена", rx + 108 + (rw - 118) / 2, py + 21, -1);
                     }
                 }
-                if (hov != null) gui.renderComponentTooltip(font, List.of(Component.literal("Ник: " + hov.getProfile().name()), Component.literal("Пинг: " + hov.getLatency() + " ms").withStyle(ChatFormatting.AQUA)), mx, my);
+                if (hov != null) {
+                    gui.setComponentTooltipForNextFrame(font, List.of(
+                        Component.literal("Ник: " + hov.getProfile().name()),
+                        Component.literal("Пинг: " + hov.getLatency() + " ms").withStyle(ChatFormatting.AQUA)
+                    ), mx, my);
+                }
             } else if (tab == 1) {
                 int cy = y + 34;
                 for (Rule r : RULES) {
