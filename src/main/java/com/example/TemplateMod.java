@@ -23,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -495,7 +496,8 @@ public class TemplateMod implements ModInitializer {
     public static class ModActionScreen extends Screen {
         private String targetName;
         private String searchQuery = "";
-        private int activeTab = 0;
+        private int activeTab = 0; // 0 = Обзор, 1 = Правила, 2 = Мир & HUD
+        private int expandedGroup = 0; // 0 = свернуто, 1 = Наказания 3.x раскрыты, 2 = Муты 4.x раскрыты
         private int sortMode = 0;
         private boolean onlyStaff = false;
         private boolean copiedToast = false;
@@ -513,6 +515,16 @@ public class TemplateMod implements ModInitializer {
         private String getResolvedPendingCommand() {
             if (pendingActionTemplate.isEmpty()) return "";
             return pendingActionTemplate.replace("{target}", targetName);
+        }
+
+        private boolean isSelfInSpectator() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && mc.player.isSpectator()) return true;
+            if (mc.getConnection() != null && mc.player != null) {
+                PlayerInfo self = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+                if (self != null && self.getGameMode() == GameType.SPECTATOR) return true;
+            }
+            return false;
         }
 
         private List<PlayerInfo> getFilteredPlayerInfos() {
@@ -548,30 +560,37 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void init() {
             this.clearWidgets();
-            int totalWidth = 432;
-            int totalHeight = 232;
+            int totalWidth = 452;
+            int totalHeight = 236;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
 
-            searchField = new EditBox(this.font, left + 188, top + 8, 128, 15, Component.literal("Search"));
-            searchField.setHint(Component.literal("§8Search player..."));
+            // Поле поиска перенесено внутрь карточки «Игроки» прямо над кнопками сортировки
+            int c1X = left + 92;
+            int cardTop = top + 34;
+            searchField = new EditBox(this.font, c1X + 6, cardTop + 21, 96, 14, Component.literal("Search"));
+            searchField.setHint(Component.literal("§8Поиск игрока..."));
             searchField.setValue(searchQuery);
             searchField.setResponder(text -> {
                 this.searchQuery = text;
                 this.scrollOffset = 0;
                 this.rebuildAll();
             });
-            this.addRenderableWidget(searchField);
+            if (activeTab == 0) {
+                this.addRenderableWidget(searchField);
+            }
             rebuildWidgetsLayout(left, top);
         }
 
         private void rebuildAll() {
-            int totalWidth = 432;
-            int totalHeight = 232;
+            int totalWidth = 452;
+            int totalHeight = 236;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
             this.clearWidgets();
-            this.addRenderableWidget(searchField);
+            if (activeTab == 0) {
+                this.addRenderableWidget(searchField);
+            }
             rebuildWidgetsLayout(left, top);
         }
 
@@ -579,10 +598,10 @@ public class TemplateMod implements ModInitializer {
             this.pendingActionTemplate = template;
             this.rebuildAll();
         }
-
         private void rebuildWidgetsLayout(int left, int top) {
             int accent = getPulseColor1();
 
+            // Левый сайдбар с подсветкой активной вкладки
             this.addRenderableWidget(new SidebarTabButton(left + 6, top + 40, 76, 17, "❖  Обзор", activeTab == 0, btn -> {
                 activeTab = 0;
                 rebuildAll();
@@ -596,69 +615,117 @@ public class TemplateMod implements ModInitializer {
                 rebuildAll();
             }));
 
-            this.addRenderableWidget(new SystemButton(left + 324, top + 8, 36, 15, "§f📋 Ник", accent, btn -> {
+            // Кнопки быстрых действий в шапке справа (теперь в шапке нет поля поиска — всё помещается свободно)
+            this.addRenderableWidget(new SystemButton(left + 336, top + 8, 42, 15, "§f📋 Ник", accent, btn -> {
                 Minecraft.getInstance().keyboardHandler.setClipboard(targetName);
                 copiedToast = true;
                 rebuildAll();
             }));
-            this.addRenderableWidget(new SystemButton(left + 363, top + 8, 30, 15, "§f/tp", accent, btn -> sendCommand("tp " + targetName)));
-            this.addRenderableWidget(new SystemButton(left + 396, top + 8, 30, 15, "§7Hist", accent, btn -> sendCommand("history " + targetName)));
+            this.addRenderableWidget(new SystemButton(left + 381, top + 8, 32, 15, "§f/tp", accent, btn -> sendCommand("tp " + targetName)));
+            this.addRenderableWidget(new SystemButton(left + 416, top + 8, 30, 15, "§7Hist", accent, btn -> sendCommand("history " + targetName)));
 
             int c1X = left + 92;
             int c2X = left + 206;
             int c3X = left + 320;
             int cardW = 108;
+            int rightCardW = 126; // Увеличенная ширина правой карточки на +18px, чтобы тумблеры не наезжали на текст
             int cardTop = top + 34;
 
             if (activeTab == 0) {
+                // Кнопки сортировки и фильтра под полем поиска
                 String sortLabel = sortMode == 1 ? "§f⇅ms" : (sortMode == 2 ? "§e⇅Ст" : "§7⇅АЯ");
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 22, 46, 14, sortLabel, accent, btn -> {
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 38, 46, 14, sortLabel, accent, btn -> {
                     sortMode = (sortMode + 1) % 3;
                     scrollOffset = 0;
                     rebuildAll();
                 }));
-                this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 22, 47, 14, onlyStaff ? "§fКП: Да" : "§7Все", accent, btn -> {
+                this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 38, 47, 14, onlyStaff ? "§fКП: Да" : "§7Все", accent, btn -> {
                     onlyStaff = !onlyStaff;
                     scrollOffset = 0;
                     rebuildAll();
                 }));
 
                 List<PlayerInfo> players = getFilteredPlayerInfos();
-                int maxVisible = 7;
+                int maxVisible = 6;
                 if (scrollOffset > Math.max(0, players.size() - maxVisible)) {
                     scrollOffset = Math.max(0, players.size() - maxVisible);
                 }
                 for (int i = 0; i < Math.min(maxVisible, players.size()); i++) {
                     PlayerInfo info = players.get(i + scrollOffset);
                     String pName = info.getProfile().name();
-                    this.addRenderableWidget(new PlayerRowButton(c1X + 6, cardTop + 40 + i * 20, cardW - 12, 18, info, pName.equalsIgnoreCase(targetName), btn -> {
+                    this.addRenderableWidget(new PlayerRowButton(c1X + 6, cardTop + 56 + i * 21, cardW - 12, 19, info, pName.equalsIgnoreCase(targetName), btn -> {
                         this.targetName = pName;
                         this.copiedToast = false;
                         rebuildAll();
                     }));
                 }
 
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 19, "§c⚡ Проверка (/ss)", 0xFFEF4444, btn -> sendCommand("ss " + targetName)));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 46, cardW - 12, 19, "§f👁 Следить (/spec)", accent, btn -> sendCommand("spec " + targetName)));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 68, cardW - 12, 19, "§e👢 Кик 3.6 (/kick)", 0xFFF59E0B, btn -> sendCommand("kick " + targetName + " 3.6")));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 90, cardW - 12, 19, "§7Наблюдатель (/spec)", accent, btn -> sendCommand("spec")));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 114, cardW - 12, 18, "§c⛔ Наказания (3.x)", 0xFFEF4444, btn -> {
-                    activeTab = 1;
+                // Колонка 2: Действия + умная кнопка /spec <-> /gm 0 + раскрывающиеся списки 3.x и 4.x
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 22, cardW - 12, 17, "§c⚡ Проверка (/ss)", 0xFFEF4444, btn -> sendCommand("ss " + targetName)));
+
+                boolean inSpec = isSelfInSpectator();
+                String specLabel = inSpec ? "§a🚪 Выйти (/gm 0)" : "§f👁 Следить (/spec)";
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 42, cardW - 12, 17, specLabel, inSpec ? 0xFF10B981 : accent, btn -> {
+                    if (inSpec) sendCommand("gm 0");
+                    else sendCommand("spec " + targetName);
+                }));
+
+                // Аккордеон 1: Наказания (3.x)
+                String gameArrow = expandedGroup == 1 ? "§c▾ Наказания (3.x)" : "§c▸ Наказания (3.x)";
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 63, cardW - 12, 17, gameArrow, 0xFFEF4444, btn -> {
+                    expandedGroup = (expandedGroup == 1) ? 0 : 1;
                     rebuildAll();
                 }));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 135, cardW - 12, 18, "§f🔇 Муты (4.x)", accent, btn -> {
-                    activeTab = 1;
+
+                int curY = cardTop + 83;
+                if (expandedGroup == 1) {
+                    this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§c3.1 Читы", 0xFFEF4444, btn -> stagePreset("ban {target} 30d 3.1")));
+                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§e3.6 Помеха", 0xFFF59E0B, btn -> stagePreset("warn {target} 1w 3.6")));
+                    curY += 17;
+                    this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§e3.6 Кик", 0xFFF59E0B, btn -> stagePreset("kick {target} 3.6")));
+                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§c3.2 Обход", 0xFFEF4444, btn -> stagePreset("ban {target} 60d 3.2")));
+                    curY += 18;
+                }
+
+                // Аккордеон 2: Муты (4.x)
+                String muteArrow = expandedGroup == 2 ? "§f▾ Муты (4.x)" : "§f▸ Муты (4.x)";
+                this.addRenderableWidget(new SystemButton(c2X + 6, curY, cardW - 12, 17, muteArrow, accent, btn -> {
+                    expandedGroup = (expandedGroup == 2) ? 0 : 2;
                     rebuildAll();
                 }));
-                String repLabel = copiedToast ? "§a✔ Скопировано!" : "§f📋 В отчёт (лог)";
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 160, cardW - 12, 19, repLabel, accent, btn -> {
-                    String toCopy = lastReportLog.isEmpty()
-                            ? "[" + LocalTime.now().format(TIME_FMT) + "] [" + MOD_TITLE + "] Проверка: " + targetName
-                            : lastReportLog;
-                    Minecraft.getInstance().keyboardHandler.setClipboard(toCopy);
-                    copiedToast = true;
-                    rebuildAll();
-                }));
+                curY += 20;
+
+                if (expandedGroup == 2) {
+                    this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§f4.4 Флуд", accent, btn -> stagePreset("mute {target} 15m 4.4")));
+                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§f4.2 Оск", accent, btn -> stagePreset("mute {target} 30m 4.2")));
+                    curY += 17;
+                    this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§f4.1 Рекл.", accent, btn -> stagePreset("mute {target} 30m 4.1")));
+                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§f4.6 Войс", accent, btn -> stagePreset("mute {target} 15m 4.6")));
+                    curY += 18;
+                }
+
+                // Если выбран тег из раскрытого списка — показываем кнопку подтверждения, иначе кнопку отчёта
+                if (!pendingActionTemplate.isEmpty()) {
+                    this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 165, 74, 19, "§a✔ Выдать", 0xFF10B981, btn -> {
+                        String cmd = getResolvedPendingCommand();
+                        pendingActionTemplate = "";
+                        sendCommand(cmd);
+                    }));
+                    this.addRenderableWidget(new SystemButton(c2X + 83, cardTop + 165, 19, 19, "§c✕", 0xFFEF4444, btn -> {
+                        pendingActionTemplate = "";
+                        rebuildAll();
+                    }));
+                } else {
+                    String repLabel = copiedToast ? "§a✔ Скопировано!" : "§f📋 В отчёт (лог)";
+                    this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 165, cardW - 12, 19, repLabel, accent, btn -> {
+                        String toCopy = lastReportLog.isEmpty()
+                                ? "[" + LocalTime.now().format(TIME_FMT) + "] [" + MOD_TITLE + "] Проверка: " + targetName
+                                : lastReportLog;
+                        Minecraft.getInstance().keyboardHandler.setClipboard(toCopy);
+                        copiedToast = true;
+                        rebuildAll();
+                    }));
+                }
             }
             else if (activeTab == 1) {
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 24, cardW - 12, 17, "§c# Читы (30d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 30d 3.1")));
@@ -677,14 +744,14 @@ public class TemplateMod implements ModInitializer {
                 this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 64, cardW - 12, 17, "§f# Войс-чат (15m 4.6)", accent, btn -> stagePreset("mute {target} 15m 4.6")));
 
                 boolean hasPending = !pendingActionTemplate.isEmpty();
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 142, 74, 20, hasPending ? "§a✔ Подтвердить" : "§8Выберите тег", hasPending ? 0xFF10B981 : 0xFF22222A, btn -> {
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 145, 74, 20, hasPending ? "§a✔ Подтвердить" : "§8Выберите тег", hasPending ? 0xFF10B981 : 0xFF22222A, btn -> {
                     if (!pendingActionTemplate.isEmpty()) {
                         String cmd = getResolvedPendingCommand();
                         pendingActionTemplate = "";
                         sendCommand(cmd);
                     }
                 }));
-                this.addRenderableWidget(new SystemButton(c2X + 83, cardTop + 142, 19, 20, "§c✕", 0xFFEF4444, btn -> {
+                this.addRenderableWidget(new SystemButton(c2X + 83, cardTop + 145, 19, 20, "§c✕", 0xFFEF4444, btn -> {
                     pendingActionTemplate = "";
                     rebuildAll();
                 }));
@@ -715,7 +782,7 @@ public class TemplateMod implements ModInitializer {
                     customTime = 3; saveConfig(); rebuildAll();
                 }));
 
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 158, cardW - 12, 20, "§f↻ Сброс позиций", accent, btn -> {
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 162, cardW - 12, 20, "§f↻ Сброс позиций", accent, btn -> {
                     hudX = 6; hudY = 6;
                     ksX = 6; ksY = 30;
                     thX = 6; thY = 92;
@@ -726,24 +793,25 @@ public class TemplateMod implements ModInitializer {
                     applyFpsBoost(Minecraft.getInstance(), !fpsBoost);
                     rebuildAll();
                 }));
-                this.addRenderableWidget(new SwitchRowButton(c2X + 6, cardTop + 48, cardW - 12, 18, "Прозрачный UI", transparentMode, btn -> {
+                this.addRenderableWidget(new SwitchRowButton(c2X + 6, cardTop + 48, cardW - 12, 18, "Прозрачность", transparentMode, btn -> {
                     transparentMode = !transparentMode;
                     saveConfig();
                     rebuildAll();
                 }));
             }
 
-            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 26, cardW - 12, 18, "Watermark HUD", showHud, btn -> {
+            // Правая карточка (расширена до rightCardW = 126px — тумблеры больше не наезжают на названия)
+            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 26, rightCardW - 12, 18, "Watermark", showHud, btn -> {
                 showHud = !showHud;
                 saveConfig();
                 rebuildAll();
             }));
-            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 47, cardW - 12, 18, "Keystrokes + CPS", showKeystrokes, btn -> {
+            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 47, rightCardW - 12, 18, "Keystrokes", showKeystrokes, btn -> {
                 showKeystrokes = !showKeystrokes;
                 saveConfig();
                 rebuildAll();
             }));
-            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 68, cardW - 12, 18, "Target HUD", showTargetHud, btn -> {
+            this.addRenderableWidget(new SwitchRowButton(c3X + 6, cardTop + 68, rightCardW - 12, 18, "Target HUD", showTargetHud, btn -> {
                 showTargetHud = !showTargetHud;
                 saveConfig();
                 rebuildAll();
@@ -751,15 +819,17 @@ public class TemplateMod implements ModInitializer {
 
             for (int i = 0; i < ACCENT_PALETTE.length; i++) {
                 int idx = i;
-                int swatchX = c3X + 8 + i * 13;
-                this.addRenderableWidget(new ColorSwatchButton(swatchX, cardTop + 126, 11, 11, ACCENT_PALETTE[i], themeIndex == i, btn -> {
+                int swatchX = c3X + 10 + i * 15;
+                this.addRenderableWidget(new ColorSwatchButton(swatchX, cardTop + 126, 12, 12, ACCENT_PALETTE[i], themeIndex == i, btn -> {
                     themeIndex = idx;
                     saveConfig();
                     rebuildAll();
                 }));
             }
 
-            this.addRenderableWidget(new SystemButton(c3X + 6, cardTop + 158, cardW - 12, 20, "§f⚙ Мир & Оптимизация", accent, btn -> {
+            // Полноценная кнопка с обводкой и фоном «Мир & Оптимизация»
+            String worldBtnText = activeTab == 2 ? "§f← Назад в Обзор" : "§f⚙ Мир и Оптимизация";
+            this.addRenderableWidget(new SystemButton(c3X + 6, cardTop + 162, rightCardW - 12, 20, worldBtnText, accent, btn -> {
                 activeTab = (activeTab == 2) ? 0 : 2;
                 rebuildAll();
             }));
@@ -768,7 +838,7 @@ public class TemplateMod implements ModInitializer {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null) {
                 mc.getConnection().sendCommand(commandWithoutSlash);
-                if (!commandWithoutSlash.equals("spec") && !commandWithoutSlash.startsWith("tp ") && !commandWithoutSlash.startsWith("history ")) {
+                if (!commandWithoutSlash.equals("spec") && !commandWithoutSlash.equals("gm 0") && !commandWithoutSlash.startsWith("tp ") && !commandWithoutSlash.startsWith("history ")) {
                     lastReportLog = "[" + LocalTime.now().format(TIME_FMT) + "] [" + MOD_TITLE + "] /" + commandWithoutSlash;
                 }
             }
@@ -778,8 +848,8 @@ public class TemplateMod implements ModInitializer {
         @Override
         public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
             List<PlayerInfo> players = getFilteredPlayerInfos();
-            if (activeTab == 0 && players.size() > 7) {
-                if (scrollY < 0 && scrollOffset < players.size() - 7) {
+            if (activeTab == 0 && players.size() > 6) {
+                if (scrollY < 0 && scrollOffset < players.size() - 6) {
                     scrollOffset++;
                     rebuildAll();
                 } else if (scrollY > 0 && scrollOffset > 0) {
@@ -796,8 +866,8 @@ public class TemplateMod implements ModInitializer {
             int bgAlpha = (int) (0x90 * progress);
             graphics.fill(0, 0, this.width, this.height, (bgAlpha << 24) | 0x050507);
 
-            int totalWidth = 432;
-            int totalHeight = 232;
+            int totalWidth = 452;
+            int totalHeight = 236;
             int left = (this.width - totalWidth) / 2;
             int top = (this.height - totalHeight) / 2;
 
@@ -829,20 +899,29 @@ public class TemplateMod implements ModInitializer {
             graphics.drawString(this.font, Component.literal("§f" + selfName), left + 20, top + totalHeight - 25, 0xFFFFFFFF, false);
             graphics.drawString(this.font, Component.literal("§7Онл: " + totalOnline + " §8| §fКП:" + staffOnline), left + 8, top + totalHeight - 12, 0xFF888899, false);
 
+            // Шапка без поиска — много места для названия вкладки и полного ника выбранной цели
             String tabTitle = activeTab == 0 ? "Обзор" : (activeTab == 1 ? "Правила" : "Мир & HUD");
             graphics.drawString(this.font, Component.literal("§f§l" + tabTitle), left + 95, top + 11, 0xFFFFFFFF, false);
-            String shortTarget = targetName.length() > 8 ? targetName.substring(0, 7) + ".." : targetName;
-            graphics.drawString(this.font, Component.literal("§8• §f" + shortTarget), left + 144, top + 11, 0xFFFFFFFF, false);
+            int titleWidth = this.font.width(tabTitle);
+            graphics.drawString(this.font, Component.literal("§8• §f" + targetName), left + 102 + titleWidth, top + 11, 0xFFFFFFFF, false);
 
             int c1X = left + 92, c2X = left + 206, c3X = left + 320;
-            int cardW = 108, cardH = 190, cardTop = top + 34;
+            int cardW = 108, rightCardW = 126, cardH = 194, cardTop = top + 34;
 
             drawCleanBox(graphics, c1X, cardTop, cardW, cardH, cardBg, 0xFF1B1B22);
             drawCleanBox(graphics, c2X, cardTop, cardW, cardH, cardBg, 0xFF1B1B22);
-            drawCleanBox(graphics, c3X, cardTop, cardW, cardH, cardBg, 0xFF1B1B22);
+            drawCleanBox(graphics, c3X, cardTop, rightCardW, cardH, cardBg, 0xFF1B1B22);
+
             if (activeTab == 0) {
                 graphics.drawString(this.font, Component.literal("§f§lИгроки §7(" + totalOnline + ")"), c1X + 7, cardTop + 8, 0xFFFFFFFF, false);
                 graphics.drawString(this.font, Component.literal("§f§lДействия"), c2X + 7, cardTop + 8, 0xFFFFFFFF, false);
+
+                if (!pendingActionTemplate.isEmpty()) {
+                    String preview = "/" + getResolvedPendingCommand();
+                    if (preview.length() > 17) preview = preview.substring(0, 16) + "..";
+                    drawCleanBox(graphics, c2X + 6, cardTop + 146, cardW - 12, 16, 0xFF0C0C10, 0xFF10B981);
+                    graphics.drawString(this.font, Component.literal("§e" + preview), c2X + 9, cardTop + 150, 0xFFFFFFFF, false);
+                }
             } else if (activeTab == 1) {
                 graphics.drawString(this.font, Component.literal("§f§lНаказания игры"), c1X + 7, cardTop + 8, 0xFFFFFFFF, false);
                 graphics.drawString(this.font, Component.literal("§f§lМуты чата"), c2X + 7, cardTop + 8, 0xFFFFFFFF, false);
@@ -855,66 +934,7 @@ public class TemplateMod implements ModInitializer {
                     graphics.drawString(this.font, Component.literal("§8Нажмите на тег..."), c2X + 10, cardTop + 117, 0xFF555566, false);
                 } else {
                     String preview = "/" + getResolvedPendingCommand();
-                    if (preview.length() > 17) {
-                        graphics.drawString(this.font, Component.literal("§e" + preview.substring(0, 17)), c2X + 9, cardTop + 111, 0xFFFFFFFF, false);
-                        graphics.drawString(this.font, Component.literal("§e" + preview.substring(17)), c2X + 9, cardTop + 121, 0xFFFFFFFF, false);
-                    } else {
-                        graphics.drawString(this.font, Component.literal("§e" + preview), c2X + 9, cardTop + 117, 0xFFFFFFFF, false);
-                    }
-                }
-            } else {
-                graphics.drawString(this.font, Component.literal("§f§lКастом Погода"), c1X + 7, cardTop + 8, 0xFFFFFFFF, false);
-                graphics.drawString(this.font, Component.literal("§f§lКастом Время"), c1X + 7, cardTop + 72, 0xFFFFFFFF, false);
-                graphics.drawString(this.font, Component.literal("§f§lОптимизация"), c2X + 7, cardTop + 8, 0xFFFFFFFF, false);
-                graphics.drawString(this.font, Component.literal("§8Отключает лишние"), c2X + 7, cardTop + 74, 0xFF777788, false);
-                graphics.drawString(this.font, Component.literal("§8частицы и тени"), c2X + 7, cardTop + 84, 0xFF777788, false);
-                graphics.fillGradient(c2X + 8, cardTop + 102, c2X + cardW - 8, cardTop + 106, pulseMain, pulseAlt);
-            }
-
-            int enabledCount = (showHud ? 1 : 0) + (showKeystrokes ? 1 : 0) + (showTargetHud ? 1 : 0);
-            graphics.drawString(this.font, Component.literal("§f§l" + MOD_TITLE), c3X + 7, cardTop + 8, 0xFFFFFFFF, false);
-            graphics.drawString(this.font, Component.literal("§7" + enabledCount + "/3"), c3X + cardW - 22, cardTop + 8, 0xFF888899, false);
-
-            graphics.fill(c3X + 6, cardTop + 94, c3X + cardW - 6, cardTop + 95, 0xFF1B1B22);
-            graphics.drawString(this.font, Component.literal("§f§lАкцентный цвет"), c3X + 7, cardTop + 102, 0xFFFFFFFF, false);
-            String hex = String.format("#%06X", (0xFFFFFF & getPulseColor1()));
-            graphics.drawString(this.font, Component.literal("§7" + hex), c3X + 7, cardTop + 113, 0xFF888899, false);
-
-            super.render(graphics, mouseX, mouseY, delta);
-
-            for (var widget : this.children()) {
-                if (widget instanceof PlayerRowButton row && row.isHoveredOrFocused()) {
-                    PlayerInfo info = row.getInfo();
-                    String fullName = info.getProfile().name();
-                    int ping = info.getLatency();
-                    String pingCol = ping < 80 ? "§a" : (ping < 150 ? "§e" : "§c");
-                    String status = isStaffMember(info) ? "§dПерсонал КП" : (isPlayerAfk(info.getProfile().id()) ? "§eAFK (>60с)" : "§7Игрок");
-
-                    String line1 = "§f§l" + fullName;
-                    String line2 = status + " §8• " + pingCol + ping + " ms";
-                    int boxW = Math.max(this.font.width(line1), this.font.width(line2)) + 12;
-                    int boxH = 26;
-                    int tipX = Math.min(this.width - boxW - 4, mouseX + 8);
-                    int tipY = Math.max(4, mouseY - boxH - 4);
-
-                    drawCleanBox(graphics, tipX, tipY, boxW, boxH, 0xF809090D, getPulseColor1());
-                    graphics.drawString(this.font, Component.literal(line1), tipX + 6, tipY + 4, 0xFFFFFFFF, false);
-                    graphics.drawString(this.font, Component.literal(line2), tipX + 6, tipY + 14, 0xFFFFFFFF, false);
-                    break;
-                }
-            }
-        }
-
-        @Override
-        public boolean isPauseScreen() {
-            return false;
-        }
-    }
-
-    public static void drawCleanBox(GuiGraphics g, int x, int y, int w, int h, int bgColor, int borderColor) {
-        g.fill(x, y, x + w, y + h, bgColor);
-        g.renderOutline(x, y, w, h, borderColor);
-    }
+                    if (preview.length() > 17)
     public static class SidebarTabButton extends Button {
         private final boolean active;
 
@@ -926,14 +946,16 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHoveredOrFocused();
+            int accent = TemplateMod.getPulseColor1();
             if (active || hovered) {
-                g.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, active ? 0xFF1A1A22 : 0xFF14141A);
+                g.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, active ? 0xFF1C1C26 : 0xFF14141A);
             }
             if (active) {
-                g.fill(this.getX() + 1, this.getY() + 3, this.getX() + 3, this.getY() + this.height - 3, TemplateMod.getPulseColor1());
+                g.fill(this.getX(), this.getY() + 2, this.getX() + 3, this.getY() + this.height - 2, accent);
+                g.renderOutline(this.getX(), this.getY(), this.width, this.height, (0x55 << 24) | (accent & 0x00FFFFFF));
             }
             int color = active ? 0xFFFFFFFF : (hovered ? 0xFFCCCCCC : 0xFF888898);
-            g.drawString(Minecraft.getInstance().font, this.getMessage(), this.getX() + 7, this.getY() + 5, color, false);
+            g.drawString(Minecraft.getInstance().font, this.getMessage(), this.getX() + 8, this.getY() + 5, color, false);
         }
     }
 
