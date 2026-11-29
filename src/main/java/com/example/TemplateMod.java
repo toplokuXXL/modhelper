@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -70,24 +71,21 @@ public class TemplateMod implements ClientModInitializer {
             while (menuKey.consumeClick()) mc.setScreen(new ModMenu(null));
 
             long win = GLFW.glfwGetCurrentContext();
-            // Shift + ЛКМ по игроку
             if (mc.screen == null && win != 0) {
                 boolean lDown = GLFW.glfwGetMouseButton(win, 0) == 1;
                 if (lDown && Screen.hasShiftDown() && !prevShiftLmb && mc.crosshairPickEntity instanceof Player p) {
-                    mc.setScreen(new ModMenu(p.getGameProfile().getName()));
+                    mc.setScreen(new ModMenu(p.getGameProfile().name()));
                 }
                 prevShiftLmb = lDown;
             } else {
                 prevShiftLmb = false;
             }
 
-            // Таймер авто-сообщения после /ss (2 сек)
             if (ssTicks > 0 && --ssTicks == 0) {
                 mc.player.connection.sendChat(ssTarget + ", вы вызваны на проверку читов! У вас 3 мин. скинуть AnyDesk/Discord. Выход = бан.");
                 ssTicks = -1;
             }
 
-            // Кастомная погода
             if (weatherMode > 0) {
                 mc.level.setRainLevel(weatherMode == 1 ? 0f : 1f);
                 mc.level.setThunderLevel(weatherMode == 3 ? 1f : 0f);
@@ -102,7 +100,6 @@ public class TemplateMod implements ClientModInitializer {
                 }
             }
 
-            // Кастомное время суток и сброс таргета
             if (customTime >= 0) mc.level.setDayTime(customTime);
             if (target != null && (System.currentTimeMillis() - targetTime > 3500 || !target.isAlive())) target = null;
         });
@@ -197,7 +194,7 @@ public class TemplateMod implements ClientModInitializer {
         mc.player.connection.sendCommand(cmd);
         if (r.mute()) {
             String t = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
-            mc.keyboardHandler.setClipboard("/" + cmd + " | [" + t + "] Модер: " + mc.player.getGameProfile().getName() + " -> " + p + " (" + r.code() + ")");
+            mc.keyboardHandler.setClipboard("/" + cmd + " | [" + t + "] Модер: " + mc.player.getGameProfile().name() + " -> " + p + " (" + r.code() + ")");
             mc.player.displayClientMessage(Component.literal("[ToplokuDLC] Мут выдан, команда и лог скопированы!").withStyle(ChatFormatting.GREEN), false);
         }
     }
@@ -218,15 +215,15 @@ public class TemplateMod implements ClientModInitializer {
             p.load(in);
             String[] pos = p.getProperty("pos", "10,10,10,40,150,150").split(",");
             if (pos.length >= 6) {
-                wmX = Integer.parseInt(pos[0]); wmY = Integer.parseInt(pos[1]);
-                ksX = Integer.parseInt(pos[2]); ksY = Integer.parseInt(pos[3]);
-                thX = Integer.parseInt(pos[4]); thY = Integer.parseInt(pos[5]);
+                wmX = Integer.parseInt(pos); wmY = Integer.parseInt(pos);
+                ksX = Integer.parseInt(pos); ksY = Integer.parseInt(pos);
+                thX = Integer.parseInt(pos); thY = Integer.parseInt(pos);
             }
             String[] fl = p.getProperty("flags", "true,true,true,false,0,-1").split(",");
             if (fl.length >= 6) {
-                showWm = Boolean.parseBoolean(fl[0]); showKs = Boolean.parseBoolean(fl[1]);
-                showTh = Boolean.parseBoolean(fl[2]); fpsBoost = Boolean.parseBoolean(fl[3]);
-                weatherMode = Integer.parseInt(fl[4]); customTime = Integer.parseInt(fl[5]);
+                showWm = Boolean.parseBoolean(fl); showKs = Boolean.parseBoolean(fl);
+                showTh = Boolean.parseBoolean(fl); fpsBoost = Boolean.parseBoolean(fl);
+                weatherMode = Integer.parseInt(fl); customTime = Integer.parseInt(fl);
             }
         } catch (Exception ignored) {}
     }
@@ -274,7 +271,7 @@ public class TemplateMod implements ClientModInitializer {
 
                 for (int i = 0; i < Math.min(list.size() - scroll, maxVis); i++) {
                     PlayerInfo e = list.get(i + scroll);
-                    String n = e.getProfile().getName();
+                    String n = e.getProfile().name();
                     int iy = ly + i * 19;
                     boolean isHov = hit(mx, my, lx, iy, lw, 19);
                     if (isHov) hov = e;
@@ -310,7 +307,7 @@ public class TemplateMod implements ClientModInitializer {
                         gui.drawCenteredString(font, "Отмена", rx + 108 + (rw - 118) / 2, py + 21, -1);
                     }
                 }
-                if (hov != null) gui.renderComponentTooltip(font, List.of(Component.literal("Ник: " + hov.getProfile().getName()), Component.literal("Пинг: " + hov.getLatency() + " ms").withStyle(ChatFormatting.AQUA)), mx, my);
+                if (hov != null) gui.renderComponentTooltip(font, List.of(Component.literal("Ник: " + hov.getProfile().name()), Component.literal("Пинг: " + hov.getLatency() + " ms").withStyle(ChatFormatting.AQUA)), mx, my);
             } else if (tab == 1) {
                 int cy = y + 34;
                 for (Rule r : RULES) {
@@ -359,8 +356,9 @@ public class TemplateMod implements ClientModInitializer {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int btn) {
-            int w = 450, h = 280, x = (width - w) / 2, y = (height - h) / 2, mx = (int) mouseX, my = (int) mouseY;
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            int w = 450, h = 280, x = (width - w) / 2, y = (height - h) / 2;
+            int mx = (int) event.x(), my = (int) event.y();
             for (int i = 0; i < 3; i++) if (hit(mx, my, x + 95 + i * 95, y + 5, 88, 18)) { tab = i; return true; }
 
             if (tab == 0) {
@@ -368,7 +366,7 @@ public class TemplateMod implements ClientModInitializer {
                 List<PlayerInfo> list = getPlayers();
                 int lx = x + 10, ly = y + 56, lw = 202, maxVis = (h - 66) / 19;
                 for (int i = 0; i < Math.min(list.size() - scroll, maxVis); i++)
-                    if (hit(mx, my, lx, ly + i * 19, lw, 19)) { selPlayer = list.get(i + scroll).getProfile().getName(); pending = null; return true; }
+                    if (hit(mx, my, lx, ly + i * 19, lw, 19)) { selPlayer = list.get(i + scroll).getProfile().name(); pending = null; return true; }
 
                 int rx = x + 220, ry = y + 34, rw = w - 230;
                 if (hit(mx, my, rx + 6, ry + 6, rw - 12, 17) && minecraft != null && minecraft.player != null && minecraft.player.connection != null) {
@@ -404,7 +402,7 @@ public class TemplateMod implements ClientModInitializer {
                     saveCfg(); return true;
                 }
             }
-            return super.mouseClicked(mouseX, mouseY, btn);
+            return super.mouseClicked(event, doubleClick);
         }
 
         @Override
@@ -417,8 +415,8 @@ public class TemplateMod implements ClientModInitializer {
             if (minecraft == null || minecraft.getConnection() == null) return List.of();
             String q = search != null ? search.getValue().toLowerCase(Locale.ROOT) : "";
             List<PlayerInfo> l = new ArrayList<>(minecraft.getConnection().getOnlinePlayers());
-            l.removeIf(e -> !e.getProfile().getName().toLowerCase(Locale.ROOT).contains(q));
-            l.sort(sortPing ? Comparator.comparingInt(PlayerInfo::getLatency) : Comparator.comparing(e -> e.getProfile().getName().toLowerCase(Locale.ROOT)));
+            l.removeIf(e -> !e.getProfile().name().toLowerCase(Locale.ROOT).contains(q));
+            l.sort(sortPing ? Comparator.comparingInt(PlayerInfo::getLatency) : Comparator.comparing(e -> e.getProfile().name().toLowerCase(Locale.ROOT)));
             return l;
         }
 
