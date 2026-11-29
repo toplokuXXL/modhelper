@@ -1,7 +1,7 @@
 package com.example;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -39,10 +39,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Consumer;
 
-public class TemplateMod implements ModInitializer, ClientModInitializer {
-    @Override
-    public void onInitialize() {}
-
+public class TemplateMod implements ModInitializer {
     public static final String MOD_TITLE = "ToplokuDLC";
     private static KeyMapping openMenuKey;
     public static boolean showHud = true;
@@ -220,7 +217,9 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
         }
     }
     @Override
-    public void onInitializeClient() {
+    public void onInitialize() {
+        if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) return;
+
         loadConfig();
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.toplokudlc.open_menu",
@@ -239,13 +238,17 @@ public class TemplateMod implements ModInitializer, ClientModInitializer {
                 mc.setScreen(new ModActionScreen(preTarget));
             }
 
-            long win = GLFW.glfwGetCurrentContext();
-            if (mc.screen == null && win != 0) {
-                boolean lDown = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-                boolean shiftDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-                        || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
-                if (lDown && shiftDown && !prevShiftLmbDown && mc.crosshairPickEntity instanceof Player p) {
-                    mc.setScreen(new ModActionScreen(p.getGameProfile().name()));
+            // Надёжный Shift + ЛКМ по игроку (через keyAttack + Shift)
+            if (mc.screen == null) {
+                boolean lDown = mc.options.keyAttack.isDown();
+                boolean shiftDown = mc.player.isShiftKeyDown() || mc.options.keyShift.isDown();
+                if (lDown && shiftDown && !prevShiftLmbDown) {
+                    Player targetP = null;
+                    if (mc.crosshairPickEntity instanceof Player p1) targetP = p1;
+                    else if (mc.hitResult instanceof EntityHitResult ehr && ehr.getEntity() instanceof Player p2) targetP = p2;
+                    if (targetP != null) {
+                        mc.setScreen(new ModActionScreen(targetP.getGameProfile().name()));
+                    }
                 }
                 prevShiftLmbDown = lDown;
             } else {
