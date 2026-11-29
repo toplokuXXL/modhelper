@@ -29,7 +29,6 @@ import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -45,7 +44,6 @@ public class TemplateMod implements ModInitializer {
     public static int themeIndex = 0;
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter LOG_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     public static int customTime = 0; // 0=Сервер, 1=День, 2=Закат, 3=Ночь
 
@@ -60,16 +58,14 @@ public class TemplateMod implements ModInitializer {
     private static final List<Long> rightClicks = new ArrayList<>();
     private static boolean prevLmbDown = false;
     private static boolean prevRmbDown = false;
-    private static boolean prevShiftLmbDown = false;
 
     private static int ssAutoMsgTicks = -1;
 
     private static final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private static final Map<UUID, Long> lastMoveTime = new HashMap<>();
-    public static String lastReportLog = "";
     public static String lastMuteCmd = "";
 
-    public record MuteLogEntry(String time, String target, String cmd, String fullLog) {}
+    public record MuteLogEntry(String time, String target, String cmd) {}
     public static final List<MuteLogEntry> MUTE_HISTORY = new ArrayList<>();
     public static final int[] ACCENT_PALETTE = {
             0xFFFFFFFF,
@@ -251,22 +247,6 @@ public class TemplateMod implements ModInitializer {
                         ? p.getGameProfile().name()
                         : mc.player.getGameProfile().name();
                 mc.setScreen(new ModActionScreen(preTarget));
-            }
-
-            if (mc.screen == null) {
-                boolean lDown = mc.options.keyAttack.isDown();
-                boolean shiftDown = mc.player.isShiftKeyDown() || mc.options.keyShift.isDown();
-                if (lDown && shiftDown && !prevShiftLmbDown) {
-                    Player targetP = null;
-                    if (mc.crosshairPickEntity instanceof Player p1) targetP = p1;
-                    else if (mc.hitResult instanceof EntityHitResult ehr && ehr.getEntity() instanceof Player p2) targetP = p2;
-                    if (targetP != null) {
-                        mc.setScreen(new ModActionScreen(targetP.getGameProfile().name()));
-                    }
-                }
-                prevShiftLmbDown = lDown;
-            } else {
-                prevShiftLmbDown = false;
             }
 
             if (ssAutoMsgTicks > 0 && --ssAutoMsgTicks == 0) {
@@ -551,16 +531,13 @@ public class TemplateMod implements ModInitializer {
             }
 
             if (low.startsWith("mute") || low.startsWith("tempmute") || low.startsWith("ipmute")) {
-                String modName = mc.player.getGameProfile().name();
-                String time = LocalDateTime.now().format(LOG_FMT);
                 String shortTime = LocalTime.now().format(TIME_FMT);
                 lastMuteCmd = "/" + cmd;
-                lastReportLog = "/" + cmd + " | [" + time + "] [" + MOD_TITLE + "] Модер: " + modName + " -> Нарушитель: " + targetName;
-                MUTE_HISTORY.add(0, new MuteLogEntry(shortTime, targetName, lastMuteCmd, lastReportLog));
+                MUTE_HISTORY.add(0, new MuteLogEntry(shortTime, targetName, lastMuteCmd));
                 if (MUTE_HISTORY.size() > 50) MUTE_HISTORY.remove(MUTE_HISTORY.size() - 1);
-                mc.keyboardHandler.setClipboard(lastReportLog);
+                mc.keyboardHandler.setClipboard(lastMuteCmd);
                 copiedToast = true;
-                mc.player.displayClientMessage(Component.literal("§a[ToplokuDLC] Мут выдан и добавлен в раздел «Муты» (лог скопирован)."), false);
+                mc.player.displayClientMessage(Component.literal("§a[ToplokuDLC] Скопировано: §f" + lastMuteCmd), false);
             }
 
             this.onClose();
@@ -689,11 +666,9 @@ public class TemplateMod implements ModInitializer {
                         rebuildAll();
                     }));
                 } else {
-                    String repLabel = copiedToast ? "§a✔ Скопировано!" : "§f📋 В отчёт (лог)";
+                    String repLabel = copiedToast ? "§a✔ Скопировано!" : "§f📋 Коп. мут";
                     this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 165, cardW - 12, 19, repLabel, accent, btn -> {
-                        String toCopy = lastReportLog.isEmpty()
-                                ? "[" + LocalTime.now().format(TIME_FMT) + "] [" + MOD_TITLE + "] Проверка: " + targetName
-                                : lastReportLog;
+                        String toCopy = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 30m 4.2" : lastMuteCmd;
                         Minecraft.getInstance().keyboardHandler.setClipboard(toCopy);
                         copiedToast = true;
                         rebuildAll();
@@ -744,7 +719,7 @@ public class TemplateMod implements ModInitializer {
                     }));
                 } else {
                     this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 146, cardW - 12, 18, "§f📋 Коп. шаблон", accent, btn -> {
-                        Minecraft.getInstance().keyboardHandler.setClipboard("/mute " + targetName + " 15m 4.4");
+                        Minecraft.getInstance().keyboardHandler.setClipboard("/mute " + targetName + " 30m 4.2");
                         copiedToast = true;
                         rebuildAll();
                     }));
@@ -758,37 +733,31 @@ public class TemplateMod implements ModInitializer {
                     MuteLogEntry entry = MUTE_HISTORY.get(i + muteScrollOffset);
                     String btnText = "§7[" + entry.time() + "] §f" + entry.target();
                     this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 22 + i * 22, cardW - 12, 20, btnText, accent, btn -> {
-                        Minecraft.getInstance().keyboardHandler.setClipboard(entry.fullLog());
+                        Minecraft.getInstance().keyboardHandler.setClipboard(entry.cmd());
                         copiedToast = true;
                         rebuildAll();
                     }));
                 }
 
                 this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 24, rightCardW - 16, 18, "§f📋 Посл. команда", accent, btn -> {
-                    String txt = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 15m 4.4" : lastMuteCmd;
+                    String txt = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 30m 4.2" : lastMuteCmd;
                     Minecraft.getInstance().keyboardHandler.setClipboard(txt);
                     copiedToast = true;
                     rebuildAll();
                 }));
-                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 46, rightCardW - 16, 18, "§f📋 Посл. лог", accent, btn -> {
-                    String txt = lastReportLog.isEmpty() ? "[" + LocalTime.now().format(TIME_FMT) + "] Мут: " + targetName : lastReportLog;
-                    Minecraft.getInstance().keyboardHandler.setClipboard(txt);
-                    copiedToast = true;
-                    rebuildAll();
-                }));
-                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 68, rightCardW - 16, 18, "§b📚 Все муты (" + MUTE_HISTORY.size() + ")", accent, btn -> {
+                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 46, rightCardW - 16, 18, "§b📚 Все команды (" + MUTE_HISTORY.size() + ")", accent, btn -> {
                     if (!MUTE_HISTORY.isEmpty()) {
                         StringBuilder sb = new StringBuilder();
                         for (MuteLogEntry e : MUTE_HISTORY) {
                             if (!sb.isEmpty()) sb.append("\n");
-                            sb.append(e.fullLog());
+                            sb.append(e.cmd());
                         }
                         Minecraft.getInstance().keyboardHandler.setClipboard(sb.toString());
                         copiedToast = true;
                         rebuildAll();
                     }
                 }));
-                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 90, rightCardW - 16, 18, "§c🗑 Очистить лог", 0xFFEF4444, btn -> {
+                this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 68, rightCardW - 16, 18, "§c🗑 Очистить лог", 0xFFEF4444, btn -> {
                     MUTE_HISTORY.clear();
                     muteScrollOffset = 0;
                     copiedToast = false;
@@ -849,7 +818,7 @@ public class TemplateMod implements ModInitializer {
             if (activeTab == 0) {
                 g.drawString(this.font, Component.literal("§fИгроки (" + getFilteredPlayerInfos().size() + ")"), c1X + 6, cardTop + 6, -1, false);
                 g.drawString(this.font, Component.literal("§fДействия"), c2X + 6, cardTop + 6, -1, false);
-                g.drawString(this.font, Component.literal("§fИнфо / Лог"), c3X + 8, cardTop + 6, -1, false);
+                g.drawString(this.font, Component.literal("§fИнфо / Мут"), c3X + 8, cardTop + 6, -1, false);
 
                 g.drawString(this.font, Component.literal("§7Ник: §f" + targetName), c3X + 8, cardTop + 24, -1, false);
                 if (!pendingActionTemplate.isEmpty()) {
@@ -857,10 +826,10 @@ public class TemplateMod implements ModInitializer {
                     String prev = "/" + getResolvedPendingCommand();
                     g.drawString(this.font, Component.literal("§f" + (prev.length() > 19 ? prev.substring(0, 18) + ".." : prev)), c3X + 8, cardTop + 56, -1, false);
                 }
-                if (!lastReportLog.isEmpty()) {
-                    g.drawString(this.font, Component.literal("§aПоследний лог:"), c3X + 8, cardTop + 80, -1, false);
-                    String shortLog = lastReportLog.length() > 19 ? lastReportLog.substring(0, 18) + ".." : lastReportLog;
-                    g.drawString(this.font, Component.literal("§7" + shortLog), c3X + 8, cardTop + 92, -1, false);
+                if (!lastMuteCmd.isEmpty()) {
+                    g.drawString(this.font, Component.literal("§aПоследний мут:"), c3X + 8, cardTop + 80, -1, false);
+                    String shortCmd = lastMuteCmd.length() > 19 ? lastMuteCmd.substring(0, 18) + ".." : lastMuteCmd;
+                    g.drawString(this.font, Component.literal("§7" + shortCmd), c3X + 8, cardTop + 92, -1, false);
                 }
             } else if (activeTab == 1) {
                 g.drawString(this.font, Component.literal("§cНаказания (3.x)"), c1X + 6, cardTop + 6, -1, false);
@@ -886,10 +855,10 @@ public class TemplateMod implements ModInitializer {
                     g.drawString(this.font, Component.literal("§7Пока пусто"), c2X + 20, cardTop + 85, -1, false);
                 }
                 if (copiedToast) {
-                    g.drawString(this.font, Component.literal("§a✔ В буфере обмена!"), c3X + 8, cardTop + 120, -1, false);
+                    g.drawString(this.font, Component.literal("§a✔ В буфере обмена!"), c3X + 8, cardTop + 100, -1, false);
                 }
                 if (!lastMuteCmd.isEmpty()) {
-                    g.drawString(this.font, Component.literal("§7Посл: §f" + (lastMuteCmd.length() > 15 ? lastMuteCmd.substring(0, 14) + ".." : lastMuteCmd)), c3X + 8, cardTop + 136, -1, false);
+                    g.drawString(this.font, Component.literal("§7Посл: §f" + (lastMuteCmd.length() > 15 ? lastMuteCmd.substring(0, 14) + ".." : lastMuteCmd)), c3X + 8, cardTop + 116, -1, false);
                 }
             } else {
                 g.drawString(this.font, Component.literal("§fЭлементы HUD"), c1X + 6, cardTop + 6, -1, false);
