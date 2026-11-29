@@ -882,7 +882,7 @@ public class TemplateMod implements ModInitializer {
 
             super.render(graphics, mouseX, mouseY, delta);
 
-            for (var widget : this.renderables) {
+            for (var widget : this.children()) {
                 if (widget instanceof PlayerRowButton row && row.isHoveredOrFocused()) {
                     PlayerInfo info = row.getInfo();
                     String fullName = info.getProfile().name();
