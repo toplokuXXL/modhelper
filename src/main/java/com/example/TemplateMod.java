@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.CloudStatus;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,10 +20,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.EntityHitResult;
@@ -51,9 +47,7 @@ public class TemplateMod implements ModInitializer {
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter LOG_FMT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
-    public static int customWeather = 0; // 0=Сервер, 1=Ясно, 2=Дождь, 3=Гроза, 4=Снег
-    public static int customTime = 0;    // 0=Сервер, 1=День, 2=Закат, 3=Ночь
-    public static boolean fpsBoost = false;
+    public static int customTime = 0; // 0=Сервер, 1=День, 2=Закат, 3=Ночь
 
     public static int hudX = 6, hudY = 6, hudW = 190, hudH = 18;
     public static int ksX = 6, ksY = 30;
@@ -69,7 +63,6 @@ public class TemplateMod implements ModInitializer {
     private static boolean prevShiftLmbDown = false;
 
     private static int ssAutoMsgTicks = -1;
-    private static final Random weatherRng = new Random();
 
     private static final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private static final Map<UUID, Long> lastMoveTime = new HashMap<>();
@@ -177,9 +170,7 @@ public class TemplateMod implements ModInitializer {
                 showKeystrokes = Boolean.parseBoolean(props.getProperty("showKeystrokes", "true"));
                 showTargetHud = Boolean.parseBoolean(props.getProperty("showTargetHud", "true"));
                 transparentMode = Boolean.parseBoolean(props.getProperty("transparentMode", "false"));
-                customWeather = Integer.parseInt(props.getProperty("customWeather", "0"));
                 customTime = Integer.parseInt(props.getProperty("customTime", "0"));
-                fpsBoost = Boolean.parseBoolean(props.getProperty("fpsBoost", "false"));
             }
         } catch (Exception ignored) {}
     }
@@ -198,23 +189,9 @@ public class TemplateMod implements ModInitializer {
             props.setProperty("showKeystrokes", String.valueOf(showKeystrokes));
             props.setProperty("showTargetHud", String.valueOf(showTargetHud));
             props.setProperty("transparentMode", String.valueOf(transparentMode));
-            props.setProperty("customWeather", String.valueOf(customWeather));
             props.setProperty("customTime", String.valueOf(customTime));
-            props.setProperty("fpsBoost", String.valueOf(fpsBoost));
             props.store(Files.newOutputStream(getConfigPath()), MOD_TITLE);
         } catch (Exception ignored) {}
-    }
-
-    public static void applyFpsBoost(Minecraft mc, boolean enable) {
-        fpsBoost = enable;
-        if (mc == null || mc.options == null) return;
-        mc.options.particles().set(enable ? ParticleStatus.MINIMAL : ParticleStatus.ALL);
-        mc.options.cloudStatus().set(enable ? CloudStatus.OFF : CloudStatus.FANCY);
-        mc.options.entityShadows().set(!enable);
-        mc.options.bobView().set(!enable);
-        if (enable && mc.options.renderDistance().get() > 8) {
-            mc.options.renderDistance().set(8);
-        }
     }
     @Override
     public void onInitialize() {
@@ -238,7 +215,6 @@ public class TemplateMod implements ModInitializer {
                 mc.setScreen(new ModActionScreen(preTarget));
             }
 
-            // Надёжный Shift + ЛКМ по игроку (через keyAttack + Shift)
             if (mc.screen == null) {
                 boolean lDown = mc.options.keyAttack.isDown();
                 boolean shiftDown = mc.player.isShiftKeyDown() || mc.options.keyShift.isDown();
@@ -270,22 +246,6 @@ public class TemplateMod implements ModInitializer {
                 }
             }
 
-            if (customWeather > 0) {
-                mc.level.setRainLevel(customWeather == 1 ? 0.0f : 1.0f);
-                mc.level.setThunderLevel(customWeather == 3 ? 1.0f : 0.0f);
-                if (customWeather == 4) {
-                    BlockPos bp = mc.player.blockPosition();
-                    int count = fpsBoost ? 8 : 20;
-                    for (int i = 0; i < count; i++) {
-                        mc.level.addParticle(ParticleTypes.SNOWFLAKE,
-                                bp.getX() + weatherRng.nextInt(24) - 12,
-                                bp.getY() + weatherRng.nextInt(12) + 2,
-                                bp.getZ() + weatherRng.nextInt(24) - 12,
-                                0.0, -0.07, 0.0);
-                    }
-                }
-            }
-
             if (customTime > 0 && mc.level.getLevelData() instanceof ClientLevel.ClientLevelData data) {
                 long ticks = switch (customTime) {
                     case 1 -> 1000L;
@@ -295,6 +255,7 @@ public class TemplateMod implements ModInitializer {
                 data.setDayTime(ticks);
             }
         });
+
         HudRenderCallback.EVENT.register((graphics, tickCounter) -> {
             Minecraft mc = Minecraft.getInstance();
             renderAllPulseVisuals(graphics, mc.screen instanceof ChatScreen);
@@ -543,12 +504,14 @@ public class TemplateMod implements ModInitializer {
             if (mc.player == null || mc.player.connection == null) return;
             mc.player.connection.sendCommand(cmd);
 
-            if (cmd.toLowerCase(Locale.ROOT).startsWith("ss ")) {
+            String low = cmd.toLowerCase(Locale.ROOT).trim();
+
+            if (low.startsWith("ss ")) {
                 ssAutoMsgTicks = 120;
             }
 
-            String low = cmd.toLowerCase(Locale.ROOT);
-            if (low.startsWith("mute ") || low.startsWith("tempmute ")) {
+            // Копирование команды мута и лога в буфер обмена
+            if (low.startsWith("mute") || low.startsWith("tempmute")) {
                 String modName = mc.player.getGameProfile().name();
                 String time = LocalDateTime.now().format(LOG_FMT);
                 lastReportLog = "/" + cmd + " | [" + time + "] [" + MOD_TITLE + "] Модер: " + modName + " -> Нарушитель: " + targetName;
@@ -556,6 +519,9 @@ public class TemplateMod implements ModInitializer {
                 copiedToast = true;
                 mc.player.displayClientMessage(Component.literal("§a[ToplokuDLC] Мут выдан! Команда и лог скопированы в буфер."), false);
             }
+
+            // Авто-скрытие меню после выполнения любой команды
+            this.onClose();
         }
 
         private boolean isSelfInSpectator() {
@@ -625,10 +591,7 @@ public class TemplateMod implements ModInitializer {
                     }));
                 }
 
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 22, cardW - 12, 17, "§c⚡ Проверка (/ss)", 0xFFEF4444, btn -> {
-                    sendCommand("ss " + targetName);
-                    onClose();
-                }));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 22, cardW - 12, 17, "§c⚡ Проверка (/ss)", 0xFFEF4444, btn -> sendCommand("ss " + targetName)));
 
                 boolean inSpec = isSelfInSpectator();
                 String specLabel = inSpec ? "§a🚪 Выйти (/gm 0)" : "§f👁 Следить (/spec)";
@@ -648,7 +611,7 @@ public class TemplateMod implements ModInitializer {
                     this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§e3.6 Помеха", 0xFFF59E0B, btn -> stagePreset("warn {target} 1w 3.6")));
                     curY += 17;
                     this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§e3.6 Кик", 0xFFF59E0B, btn -> stagePreset("kick {target} 3.6")));
-                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§c3.2 Обход", 0xFFEF4444, btn -> stagePreset("ban {target} 60d 3.2")));
+                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§c3.2 IPBan", 0xFFEF4444, btn -> stagePreset("ipban {target} 60d 3.2")));
                     curY += 18;
                 }
 
@@ -673,7 +636,6 @@ public class TemplateMod implements ModInitializer {
                         String cmd = getResolvedPendingCommand();
                         pendingActionTemplate = "";
                         sendCommand(cmd);
-                        rebuildAll();
                     }));
                     this.addRenderableWidget(new SystemButton(c2X + 83, cardTop + 165, 19, 19, "§c✕", 0xFFEF4444, btn -> {
                         pendingActionTemplate = "";
@@ -694,7 +656,7 @@ public class TemplateMod implements ModInitializer {
             else if (activeTab == 1) {
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 24, cardW - 12, 17, "§c# Читы (30d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 30d 3.1")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 44, cardW - 12, 17, "§c# Призн. (20d 3.1)", 0xFFEF4444, btn -> stagePreset("ban {target} 20d 3.1")));
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 64, cardW - 12, 17, "§c# Обход (60d 3.2)", 0xFFEF4444, btn -> stagePreset("ban {target} 60d 3.2")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 64, cardW - 12, 17, "§c# Обход (ipban 60d)", 0xFFEF4444, btn -> stagePreset("ipban {target} 60d 3.2")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 84, cardW - 12, 17, "§e# Помеха PvP (1w 3.6)", 0xFFF59E0B, btn -> stagePreset("warn {target} 1w 3.6")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 104, 46, 17, "§e# Кик 3.6", 0xFFF59E0B, btn -> stagePreset("kick {target} 3.6")));
                 this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 104, 47, 17, "§c# 15m 3.6", 0xFFEF4444, btn -> stagePreset("ban {target} 15m 3.6")));
@@ -709,7 +671,6 @@ public class TemplateMod implements ModInitializer {
                         String cmd = getResolvedPendingCommand();
                         pendingActionTemplate = "";
                         sendCommand(cmd);
-                        rebuildAll();
                     }));
                     this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 95, rightCardW - 16, 17, "§c✕ Отмена", 0xFFEF4444, btn -> {
                         pendingActionTemplate = "";
@@ -730,16 +691,9 @@ public class TemplateMod implements ModInitializer {
                     transparentMode = !transparentMode; saveConfig(); rebuildAll();
                 }));
 
-                String[] wNames = {"Сервер", "Ясно", "Дождь", "Гроза", "Снег"};
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 18, "§f☁ Погода: " + wNames[customWeather], accent, btn -> {
-                    customWeather = (customWeather + 1) % 5; saveConfig(); rebuildAll();
-                }));
                 String[] tNames = {"Сервер", "День", "Закат", "Ночь"};
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 45, cardW - 12, 18, "§f☀ Время: " + tNames[customTime], accent, btn -> {
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 18, "§f☀ Время: " + tNames[customTime], accent, btn -> {
                     customTime = (customTime + 1) % 4; saveConfig(); rebuildAll();
-                }));
-                this.addRenderableWidget(new SwitchRowButton(c2X + 6, cardTop + 66, cardW - 12, 18, "FPS Boost", fpsBoost, 0xFF10B981, btn -> {
-                    applyFpsBoost(Minecraft.getInstance(), !fpsBoost); saveConfig(); rebuildAll();
                 }));
 
                 for (int i = 0; i < ACCENT_PALETTE.length; i++) {
@@ -752,6 +706,7 @@ public class TemplateMod implements ModInitializer {
                 }
             }
         }
+
         @Override
         public void render(GuiGraphics g, int mx, int my, float delta) {
             g.fill(0, 0, this.width, this.height, 0x88050508);
@@ -804,7 +759,7 @@ public class TemplateMod implements ModInitializer {
                 }
             } else {
                 g.drawString(this.font, Component.literal("§fЭлементы HUD"), c1X + 6, cardTop + 6, -1, false);
-                g.drawString(this.font, Component.literal("§fМир и FPS"), c2X + 6, cardTop + 6, -1, false);
+                g.drawString(this.font, Component.literal("§fВремя суток"), c2X + 6, cardTop + 6, -1, false);
                 g.drawString(this.font, Component.literal("§fАкцент темы"), c3X + 8, cardTop + 6, -1, false);
                 g.drawString(this.font, Component.literal("§7Чат (T) -> тащи HUD"), c3X + 8, cardTop + 85, -1, false);
             }
