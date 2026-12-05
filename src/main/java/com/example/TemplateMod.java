@@ -671,7 +671,7 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void init() { rebuildAll(); }
 
-        // Отключаем стандартный размытый/серый фон Minecraft
+        // Отключаем стандартный серый/размытый фон, чтобы не портил вид
         @Override
         public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         }
@@ -819,14 +819,12 @@ public class TemplateMod implements ModInitializer {
 
         @Override
         public void render(GuiGraphics g, int mx, int my, float delta) {
-            // 1. Сначала рисуем наш темный фон (перекрывает игру)
             g.fill(0, 0, this.width, this.height, 0xCC050508);
             
             int w = 520, h = 300;
             int left = (this.width - w) / 2, top = (this.height - h) / 2;
             int p1 = 0xFF8B5CF6;
 
-            // 2. Рисуем кастомные панели и текст
             drawRoundedCard(g, left, top, w, h, 0xFF141414, 0xFF2A2A2A);
             g.fill(left + 4, top + 4, left + w - 4, top + 32, 0xFF181818);
             g.drawString(this.font, "§7System", left + 16, top + 14, 0xFFFFFF, false);
@@ -865,7 +863,6 @@ public class TemplateMod implements ModInitializer {
                 g.drawString(this.font, "§fUtility", c2X + 6, cardTop + 8, 0xFFFFFF, false);
             }
 
-            // 3. Рисуем виджеты (кнопки) ПОВЕРХ панелей
             super.render(g, mx, my, delta);
         }
 
@@ -896,7 +893,6 @@ public class TemplateMod implements ModInitializer {
     }
 
     // ====== Компоненты UI ======
-    // ВАЖНО: Мы используем renderWidget вместо renderContents, чтобы отключить стандартные серые текстуры кнопок
 
     public static class SidebarTabButton extends Button {
         private final boolean active;
@@ -905,7 +901,7 @@ public class TemplateMod implements ModInitializer {
             this.active = active;
         }
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             if (active) drawRoundedCard(g, getX(), getY(), width, height, 0xFF2A2A2A, 0xFF8B5CF6);
             else if (this.isHovered()) drawRoundedCard(g, getX(), getY(), width, height, 0xFF1F1F1F, 0xFF333333);
             int color = active ? 0xFFFFFF : (this.isHovered() ? 0xDDDDDD : 0x888888);
@@ -922,7 +918,7 @@ public class TemplateMod implements ModInitializer {
             this.selected = selected;
         }
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             if (selected) drawRoundedCard(g, getX(), getY(), width, height, 0xFF2E2442, 0xFF8B5CF6);
             else if (this.isHovered()) drawRoundedCard(g, getX(), getY(), width, height, 0xFF222222, 0xFF333333);
             else drawRoundedCard(g, getX(), getY(), width, height, 0xFF1A1A1A, 0xFF1A1A1A);
@@ -941,7 +937,7 @@ public class TemplateMod implements ModInitializer {
             this.accentColor = accentColor;
         }
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             int bg = this.isHovered() ? 0xFF262626 : 0xFF1A1A1A;
             int border = this.isHovered() ? accentColor : 0xFF262626;
             drawRoundedCard(g, getX(), getY(), width, height, bg, border);
@@ -958,7 +954,7 @@ public class TemplateMod implements ModInitializer {
             this.accentColor = accentColor;
         }
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             drawRoundedCard(g, getX(), getY(), width, height, this.isHovered() ? 0xFF222222 : 0xFF1A1A1A, 0xFF262626);
             g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 8, getY() + (height - 8) / 2, 0xDDDDDD, false);
 
@@ -981,7 +977,7 @@ public class TemplateMod implements ModInitializer {
             this.selected = selected;
         }
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             drawRoundedCard(g, getX(), getY(), width, height, color, selected ? 0xFFFFFFFF : 0xFF262626);
             if (this.isHovered() && !selected) g.renderOutline(getX(), getY(), width, height, 0xFF888888);
         }
@@ -1000,7 +996,7 @@ public class TemplateMod implements ModInitializer {
         }
 
         @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             g.fillGradient(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, color1, color2);
             int border = selected ? 0xFFFFFFFF : (this.isHovered() ? 0xFFAAAAAA : 0xFF262626);
             drawCleanBox(g, getX(), getY(), width, height, 0x00000000, border);
