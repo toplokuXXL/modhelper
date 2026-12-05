@@ -9,7 +9,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -199,12 +198,12 @@ public class TemplateMod implements ModInitializer {
 
             // Auto Eat
             if (pulseAutoEat && mc.player.getFoodData().getFoodLevel() < 18) {
-                if (mc.player.getMainHandItem().isEdible()) {
+                if (mc.player.getMainHandItem().getItem().isEdible()) {
                     mc.options.keyUse.setDown(true);
                 } else {
                     for (int i = 0; i < 9; i++) {
-                        if (mc.player.getInventory().getItem(i).isEdible()) {
-                            mc.player.getInventory().selected = i;
+                        if (mc.player.getInventory().getItem(i).getItem().isEdible()) {
+                            mc.player.getInventory().setSelectedSlot(i);
                             mc.options.keyUse.setDown(true);
                             break;
                         }
@@ -478,10 +477,10 @@ public class TemplateMod implements ModInitializer {
     // ====== Pulse Visuals Логика ======
     
     private static int[] projectToScreen(Vec3 world, Minecraft mc) {
-        if (mc.gameRenderer.getMainCamera() == null) return null;
-        Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
-        float pitch = mc.gameRenderer.getMainCamera().getXRot();
-        float yaw = mc.gameRenderer.getMainCamera().getYRot();
+        if (mc.player == null) return null;
+        Vec3 camPos = mc.player.getEyePosition();
+        float pitch = mc.player.getViewXRot(1.0f);
+        float yaw = mc.player.getViewYRot(1.0f);
         Vec3 relative = world.subtract(camPos);
 
         double dx = relative.x * Math.cos(Math.toRadians(yaw)) - relative.z * Math.sin(Math.toRadians(yaw));
