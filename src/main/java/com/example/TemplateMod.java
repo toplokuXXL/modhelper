@@ -19,6 +19,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -198,11 +199,11 @@ public class TemplateMod implements ModInitializer {
 
             // Auto Eat
             if (pulseAutoEat && mc.player.getFoodData().getFoodLevel() < 18) {
-                if (mc.player.getMainHandItem().getItem().isEdible()) {
+                if (mc.player.getMainHandItem().has(DataComponents.FOOD)) {
                     mc.options.keyUse.setDown(true);
                 } else {
                     for (int i = 0; i < 9; i++) {
-                        if (mc.player.getInventory().getItem(i).getItem().isEdible()) {
+                        if (mc.player.getInventory().getItem(i).has(DataComponents.FOOD)) {
                             mc.player.getInventory().setSelectedSlot(i);
                             mc.options.keyUse.setDown(true);
                             break;
