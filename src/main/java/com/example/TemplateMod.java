@@ -67,6 +67,7 @@ public class TemplateMod implements ModInitializer {
 
     public record MuteLogEntry(String time, String target, String cmd) {}
     public static final List<MuteLogEntry> MUTE_HISTORY = new ArrayList<>();
+
     public static final int[] ACCENT_PALETTE = {
             0xFFFFFFFF,
             0xFF38BDF8,
@@ -157,6 +158,7 @@ public class TemplateMod implements ModInitializer {
         Long last = lastMoveTime.get(uuid);
         return last != null && (System.currentTimeMillis() - last) > 60_000L;
     }
+
     public static int getPulseColor1() {
         return ACCENT_PALETTE[Math.max(0, Math.min(ACCENT_PALETTE.length - 1, themeIndex))];
     }
@@ -227,6 +229,7 @@ public class TemplateMod implements ModInitializer {
             props.store(Files.newOutputStream(getConfigPath()), MOD_TITLE);
         } catch (Exception ignored) {}
     }
+
     @Override
     public void onInitialize() {
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.CLIENT) return;
@@ -309,10 +312,32 @@ public class TemplateMod implements ModInitializer {
         });
     }
 
+    // ====== Обновлённые визуальные хелперы ======
+
     public static void drawCleanBox(GuiGraphics g, int x, int y, int w, int h, int bg, int border) {
-        g.fill(x, y, x + w, y + h, bg);
-        g.renderOutline(x, y, w, h, border);
+        g.fill(x + 1, y, x + w - 1, y + h, bg);
+        g.fill(x, y + 1, x + 1, y + h - 1, bg);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, bg);
+
+        g.fill(x + 1, y, x + w - 1, y + 1, border);
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, border);
+        g.fill(x, y + 1, x + 1, y + h - 1, border);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, border);
     }
+
+    private static void drawCard(GuiGraphics g, int x, int y, int w, int h) {
+        drawCleanBox(g, x, y, w, h, 0xFF0E0E14, 0xFF1C1C24);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x14FFFFFF);
+    }
+
+    private static void drawGlow(GuiGraphics g, int x, int y, int w, int h, int color) {
+        int rgb = color & 0x00FFFFFF;
+        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, rgb | 0x12000000);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, rgb | 0x24000000);
+    }
+
+    // ====== HUD рендер ======
+
     private static void renderAllPulseVisuals(GuiGraphics graphics, boolean inChat) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
@@ -466,6 +491,9 @@ public class TemplateMod implements ModInitializer {
             g.pose().popMatrix();
         }
     }
+
+    // ====== Меню модерации ======
+
     public static class ModActionScreen extends Screen {
         private String targetName;
         private String searchQuery = "";
@@ -551,6 +579,7 @@ public class TemplateMod implements ModInitializer {
             }
             return false;
         }
+
         private void rebuildWidgetsLayout(int left, int top) {
             int accent = getPulseColor1();
 
@@ -648,9 +677,9 @@ public class TemplateMod implements ModInitializer {
 
                 if (expandedGroup == 2) {
                     this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§f4.4 Флуд", accent, btn -> stagePreset("mute {target} 15m 4.4")));
-                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§f4.2 Оск", accent, btn -> stagePreset("mute {target} 30m 4.2")));
+                    this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§f4.2 Розжиг", accent, btn -> stagePreset("mute {target} 30m 4.2")));
                     curY += 17;
-                    this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§f4.1 Рекл.", accent, btn -> stagePreset("mute {target} 30m 4.1")));
+                    this.addRenderableWidget(new SystemButton(c2X + 6, curY, 46, 15, "§f4.5 Адм.", accent, btn -> stagePreset("mute {target} 30m 4.5")));
                     this.addRenderableWidget(new SystemButton(c2X + 55, curY, 47, 15, "§f4.6 Войс", accent, btn -> stagePreset("mute {target} 15m 4.6")));
                     curY += 18;
                 }
@@ -668,7 +697,7 @@ public class TemplateMod implements ModInitializer {
                 } else {
                     String repLabel = copiedToast ? "§a✔ Скопировано!" : "§f📋 Коп. мут";
                     this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 165, cardW - 12, 19, repLabel, accent, btn -> {
-                        String toCopy = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 30m 4.2" : lastMuteCmd;
+                        String toCopy = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 30m 4.5" : lastMuteCmd;
                         Minecraft.getInstance().keyboardHandler.setClipboard(toCopy);
                         copiedToast = true;
                         rebuildAll();
@@ -682,10 +711,12 @@ public class TemplateMod implements ModInitializer {
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 104, 46, 17, "§e# Кик 3.6", 0xFFF59E0B, btn -> stagePreset("kick {target} 3.6")));
                 this.addRenderableWidget(new SystemButton(c1X + 55, cardTop + 104, 47, 17, "§c# 15m 3.6", 0xFFEF4444, btn -> stagePreset("ban {target} 15m 3.6")));
 
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 17, "§f# Флуд (15m 4.4)", accent, btn -> stagePreset("mute {target} 15m 4.4")));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 44, cardW - 12, 17, "§f# Оск. (30m 4.2)", accent, btn -> stagePreset("mute {target} 30m 4.2")));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 64, cardW - 12, 17, "§f# Реклама (30m 4.1)", accent, btn -> stagePreset("mute {target} 30m 4.1")));
-                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 84, cardW - 12, 17, "§f# Войс (15m 4.6)", accent, btn -> stagePreset("mute {target} 15m 4.6")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 24, cardW - 12, 17, "§f# Реклама (30m 4.1)", accent, btn -> stagePreset("mute {target} 30m 4.1")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 44, cardW - 12, 17, "§f# Розжиг/Род (30m 4.2)", accent, btn -> stagePreset("mute {target} 30m 4.2")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 64, cardW - 12, 17, "§f# Слив инфы (1d 4.3)", accent, btn -> stagePreset("mute {target} 1d 4.3")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 84, cardW - 12, 17, "§f# Флуд/Спам (15m 4.4)", accent, btn -> stagePreset("mute {target} 15m 4.4")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 104, cardW - 12, 17, "§f# Оск. Адм (30m 4.5)", accent, btn -> stagePreset("mute {target} 30m 4.5")));
+                this.addRenderableWidget(new SystemButton(c2X + 6, cardTop + 124, cardW - 12, 17, "§f# Войс-чат (15m 4.6)", accent, btn -> stagePreset("mute {target} 15m 4.6")));
 
                 if (!pendingActionTemplate.isEmpty()) {
                     this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 72, rightCardW - 16, 19, "§a✔ Выдать наказание", 0xFF10B981, btn -> {
@@ -698,13 +729,12 @@ public class TemplateMod implements ModInitializer {
                         rebuildAll();
                     }));
                 }
-            }
-            else if (activeTab == 2) {
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 22, cardW - 12, 16, "§f4.4 Флуд (15m)", accent, btn -> stagePreset("mute {target} 15m 4.4")));
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 40, cardW - 12, 16, "§f4.2 Оск. (30m)", accent, btn -> stagePreset("mute {target} 30m 4.2")));
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 58, cardW - 12, 16, "§f4.3 Родные (1d)", accent, btn -> stagePreset("mute {target} 1d 4.3")));
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 76, cardW - 12, 16, "§f4.1 Рекл. (30m)", accent, btn -> stagePreset("mute {target} 30m 4.1")));
-                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 94, cardW - 12, 16, "§f4.5 Розжиг (6h)", accent, btn -> stagePreset("mute {target} 6h 4.5")));
+            } else if (activeTab == 2) {
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 22, cardW - 12, 16, "§f4.1 Реклама (30m)", accent, btn -> stagePreset("mute {target} 30m 4.1")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 40, cardW - 12, 16, "§f4.2 Розжиг (30m)", accent, btn -> stagePreset("mute {target} 30m 4.2")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 58, cardW - 12, 16, "§f4.3 Слив (1d)", accent, btn -> stagePreset("mute {target} 1d 4.3")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 76, cardW - 12, 16, "§f4.4 Флуд (15m)", accent, btn -> stagePreset("mute {target} 15m 4.4")));
+                this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 94, cardW - 12, 16, "§f4.5 Оск. Адм (30m)", accent, btn -> stagePreset("mute {target} 30m 4.5")));
                 this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 112, cardW - 12, 16, "§f4.6 Войс (15m)", accent, btn -> stagePreset("mute {target} 15m 4.6")));
 
                 if (!pendingActionTemplate.isEmpty()) {
@@ -719,7 +749,7 @@ public class TemplateMod implements ModInitializer {
                     }));
                 } else {
                     this.addRenderableWidget(new SystemButton(c1X + 6, cardTop + 146, cardW - 12, 18, "§f📋 Коп. шаблон", accent, btn -> {
-                        Minecraft.getInstance().keyboardHandler.setClipboard("/mute " + targetName + " 30m 4.2");
+                        Minecraft.getInstance().keyboardHandler.setClipboard("/mute " + targetName + " 30m 4.5");
                         copiedToast = true;
                         rebuildAll();
                     }));
@@ -740,7 +770,7 @@ public class TemplateMod implements ModInitializer {
                 }
 
                 this.addRenderableWidget(new SystemButton(c3X + 8, cardTop + 24, rightCardW - 16, 18, "§f📋 Посл. команда", accent, btn -> {
-                    String txt = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 30m 4.2" : lastMuteCmd;
+                    String txt = lastMuteCmd.isEmpty() ? "/mute " + targetName + " 30m 4.5" : lastMuteCmd;
                     Minecraft.getInstance().keyboardHandler.setClipboard(txt);
                     copiedToast = true;
                     rebuildAll();
@@ -792,28 +822,37 @@ public class TemplateMod implements ModInitializer {
                 }
             }
         }
+
         @Override
         public void render(GuiGraphics g, int mx, int my, float delta) {
-            g.fill(0, 0, this.width, this.height, 0x88050508);
+            g.fill(0, 0, this.width, this.height, 0x99000000);
+            g.fillGradient(0, 0, this.width, this.height, 0x33000000, 0x77000000);
+
             int w = 456, h = 236;
             int left = (this.width - w) / 2;
             int top = (this.height - h) / 2;
             int p1 = getAnimatedPulseColor(0.0f);
             int p2 = getAnimatedPulseColor(1.5f);
 
-            drawCleanBox(g, left, top, w, h, 0xF50B0B0F, 0xFF1F1F28);
+            g.fill(left - 3, top + 4, left + w + 3, top + h + 4, 0x33000000);
+            g.fill(left - 1, top + 2, left + w + 1, top + h + 2, 0x55000000);
+
+            drawCleanBox(g, left, top, w, h, 0xFA0A0A0F, 0xFF20202A);
+
             g.fillGradient(left + 1, top + 1, left + w - 1, top + 3, p1, p2);
+            g.fill(left + 1, top + 3, left + w - 1, top + 4, 0x18FFFFFF);
+
             drawCustomHead(g, left + 10, top + 8, 16);
             g.drawString(this.font, Component.literal("§f§l" + MOD_TITLE + " §8| §7Цель: §f" + targetName), left + 32, top + 12, -1, false);
 
-            drawCleanBox(g, left + 4, top + 34, 80, h - 40, 0xFF0E0E14, 0xFF1A1A22);
+            drawCleanBox(g, left + 4, top + 34, 80, h - 40, 0xFF0B0B10, 0xFF1A1A22);
 
             int c1X = left + 92, c2X = left + 206, c3X = left + 320;
             int cardW = 108, rightCardW = 126, cardTop = top + 34, cardH = h - 40;
 
-            drawCleanBox(g, c1X, cardTop, cardW, cardH, 0xFF0E0E14, 0xFF1A1A22);
-            drawCleanBox(g, c2X, cardTop, cardW, cardH, 0xFF0E0E14, 0xFF1A1A22);
-            drawCleanBox(g, c3X, cardTop, rightCardW, cardH, 0xFF0E0E14, 0xFF1A1A22);
+            drawCard(g, c1X, cardTop, cardW, cardH);
+            drawCard(g, c2X, cardTop, cardW, cardH);
+            drawCard(g, c3X, cardTop, rightCardW, cardH);
 
             if (activeTab == 0) {
                 g.drawString(this.font, Component.literal("§fИгроки (" + getFilteredPlayerInfos().size() + ")"), c1X + 6, cardTop + 6, -1, false);
@@ -909,6 +948,9 @@ public class TemplateMod implements ModInitializer {
             return false;
         }
     }
+
+    // ====== Кнопки ======
+
     public static class SidebarTabButton extends Button {
         private final boolean active;
 
@@ -920,10 +962,19 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             int accent = getPulseColor1();
-            int bg = active ? 0xFF1A1A24 : (this.isHovered() ? 0xFF14141C : 0x00000000);
-            if (bg != 0) g.fill(getX(), getY(), getX() + width, getY() + height, bg);
-            if (active) g.fill(getX(), getY() + 2, getX() + 2, getY() + height - 2, accent);
-            g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 6, getY() + (height - 8) / 2, active ? 0xFFFFFFFF : 0xFF9999AA, false);
+
+            if (active) {
+                g.fillGradient(getX(), getY(), getX() + width, getY() + height, 0xFF1F1F2B, 0xFF14141B);
+                g.fill(getX(), getY() + 2, getX() + 2, getY() + height - 2, accent);
+                g.fill(getX() + 2, getY(), getX() + width, getY() + 1, 0x20FFFFFF);
+            } else if (this.isHovered()) {
+                g.fill(getX(), getY(), getX() + width, getY() + height, 0xFF14141C);
+                g.fill(getX(), getY() + 2, getX() + 2, getY() + height - 2, (accent & 0x00FFFFFF) | 0x80000000);
+            }
+
+            g.drawString(Minecraft.getInstance().font, getMessage(),
+                    getX() + 7, getY() + (height - 8) / 2,
+                    active ? 0xFFFFFFFF : (this.isHovered() ? 0xFFCCCCDD : 0xFF9999AA), false);
         }
     }
 
@@ -940,8 +991,16 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             int accent = getPulseColor1();
-            int bg = selected ? ((0x44 << 24) | (accent & 0x00FFFFFF)) : (this.isHovered() ? 0xFF181822 : 0xFF12121A);
-            drawCleanBox(g, getX(), getY(), width, height, bg, selected ? accent : 0xFF1E1E28);
+
+            if (selected) {
+                g.fill(getX() - 1, getY() - 1, getX() + width + 1, getY() + height + 1, (accent & 0x00FFFFFF) | 0x33000000);
+                drawCleanBox(g, getX(), getY(), width, height, (accent & 0x00FFFFFF) | 0x44000000, accent);
+            } else {
+                int bg = this.isHovered() ? 0xFF1A1A22 : 0xFF12121A;
+                int br = this.isHovered() ? 0xFF2A2A36 : 0xFF1E1E28;
+                drawCleanBox(g, getX(), getY(), width, height, bg, br);
+            }
+
             PlayerFaceRenderer.draw(g, info.getSkin(), getX() + 3, getY() + 3, 13);
 
             String name = info.getProfile().name();
@@ -968,9 +1027,19 @@ public class TemplateMod implements ModInitializer {
 
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
-            int bg = this.isHovered() ? 0xFF1E1E2A : 0xFF14141D;
-            int border = this.isHovered() ? accentColor : 0xFF22222E;
-            drawCleanBox(g, getX(), getY(), width, height, bg, border);
+            if (this.isHovered()) drawGlow(g, getX(), getY(), width, height, accentColor);
+
+            int bgTop = this.isHovered() ? 0xFF262633 : 0xFF1A1A24;
+            int bgBot = this.isHovered() ? 0xFF1A1A24 : 0xFF13131C;
+            int border = this.isHovered() ? accentColor : 0xFF23232E;
+
+            g.fillGradient(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, bgTop, bgBot);
+
+            g.fill(getX() + 1, getY(), getX() + width - 1, getY() + 1, border);
+            g.fill(getX() + 1, getY() + height - 1, getX() + width - 1, getY() + height, border);
+            g.fill(getX(), getY() + 1, getX() + 1, getY() + height - 1, border);
+            g.fill(getX() + width - 1, getY() + 1, getX() + width, getY() + height - 1, border);
+
             g.drawCenteredString(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, -1);
         }
     }
@@ -987,15 +1056,24 @@ public class TemplateMod implements ModInitializer {
 
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
-            drawCleanBox(g, getX(), getY(), width, height, this.isHovered() ? 0xFF1C1C26 : 0xFF13131B, 0xFF20202C);
-            g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 6, getY() + (height - 8) / 2, 0xFFDDDDDD, false);
+            int bg = this.isHovered() ? 0xFF1C1C26 : 0xFF13131B;
+            int br = this.isHovered() ? ((accentColor & 0x00FFFFFF) | 0x66000000) : 0xFF20202C;
+            drawCleanBox(g, getX(), getY(), width, height, bg, br);
+            g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 7, getY() + (height - 8) / 2, 0xFFDDDDDD, false);
 
-            int pillW = 20, pillH = 10;
-            int px = getX() + width - pillW - 5;
+            int pillW = 22, pillH = 11;
+            int px = getX() + width - pillW - 6;
             int py = getY() + (height - pillH) / 2;
+
+            if (enabledState) {
+                g.fill(px - 1, py - 1, px + pillW + 1, py + pillH + 1, (accentColor & 0x00FFFFFF) | 0x30000000);
+            }
+
             g.fill(px, py, px + pillW, py + pillH, enabledState ? accentColor : 0xFF2A2A35);
-            int knobX = enabledState ? (px + pillW - 8) : (px + 2);
-            g.fill(knobX, py + 2, knobX + 6, py + pillH - 2, enabledState && (accentColor & 0x00FFFFFF) == 0x00FFFFFF ? 0xFF0B0B10 : 0xFFFFFFFF);
+
+            int knobX = enabledState ? (px + pillW - 9) : (px + 2);
+            int knobColor = (enabledState && (accentColor & 0x00FFFFFF) == 0x00FFFFFF) ? 0xFF0B0B10 : 0xFFFFFFFF;
+            g.fill(knobX, py + 2, knobX + 7, py + pillH - 2, knobColor);
         }
     }
 
@@ -1011,9 +1089,13 @@ public class TemplateMod implements ModInitializer {
 
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
-            drawCleanBox(g, getX(), getY(), width, height, color, selected ? 0xFFFFFFFF : (this.isHovered() ? 0xFFAAAAAA : 0xFF1F1F28));
             if (selected) {
-                g.renderOutline(getX() - 1, getY() - 1, width + 2, height + 2, 0xFFFFFFFF);
+                g.fill(getX() - 2, getY() - 2, getX() + width + 2, getY() + height + 2, (color & 0x00FFFFFF) | 0x40000000);
+            }
+            int br = selected ? 0xFFFFFFFF : (this.isHovered() ? 0xFFAAAAAA : 0xFF1F1F28);
+            drawCleanBox(g, getX(), getY(), width, height, color, br);
+            if (selected) {
+                g.renderOutline(getX() - 1, getY() - 1, width + 2, height + 2, (color & 0x00FFFFFF) | 0x80000000);
             }
         }
     }
