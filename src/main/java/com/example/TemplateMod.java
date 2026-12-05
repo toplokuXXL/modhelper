@@ -685,7 +685,7 @@ public class TemplateMod implements ModInitializer {
             searchField.setValue(searchQuery);
             searchField.setHint(Component.literal("§8Search..."));
             searchField.setBordered(false);
-            searchField.setTextColor(0xFFFFFF);
+            searchField.setTextColor(0xFFFFFFFF);
             searchField.setResponder(q -> { this.searchQuery = q; this.scrollOffset = 0; rebuildAll(); });
             this.addRenderableWidget(searchField);
 
@@ -827,11 +827,11 @@ public class TemplateMod implements ModInitializer {
 
             drawRoundedCard(g, left, top, w, h, 0xFF141414, 0xFF2A2A2A);
             g.fill(left + 4, top + 4, left + w - 4, top + 32, 0xFF181818);
-            g.drawString(this.font, "§7System", left + 16, top + 14, 0xFFFFFF, false);
-            g.drawString(this.font, "★  📌  ⚙", left + w - 60, top + 14, 0x888888, false);
+            g.drawString(this.font, "§7System", left + 16, top + 14, 0xFFFFFFFF, false);
+            g.drawString(this.font, "★  📌  ⚙", left + w - 60, top + 14, 0xFF888888, false);
 
             g.fill(left + 4, top + 32, left + 125, top + h - 4, 0xFF161616);
-            g.drawString(this.font, "§8Client Categories", left + 14, top + 40, 0x888888, false);
+            g.drawString(this.font, "§8Client Categories", left + 14, top + 40, 0xFF888888, false);
 
             int c1X = left + 135, c2X = left + 265, c3X = left + 395;
             int cardTop = top + 40, cardH = h - 50;
@@ -841,26 +841,26 @@ public class TemplateMod implements ModInitializer {
             drawRoundedCard(g, c3X, cardTop, 120, cardH, 0xFF1A1A1A, 0xFF222222);
 
             if (activeTab == 0) {
-                g.drawString(this.font, "§fCombat", c1X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fTarget", c2X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fElements", c3X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§7Дальность", c1X + 6, cardTop + 74, 0xAAAAAA, false);
-                g.drawString(this.font, "§f3.0", c1X + 90, cardTop + 74, 0xFFFFFF, false);
+                g.drawString(this.font, "§fCombat", c1X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fTarget", c2X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fElements", c3X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§7Дальность", c1X + 6, cardTop + 74, 0xFFAAAAAA, false);
+                g.drawString(this.font, "§f3.0", c1X + 90, cardTop + 74, 0xFFFFFFFF, false);
                 drawSlider(g, c1X + 6, cardTop + 84, 108, 0.6f, p1);
             } else if (activeTab == 1) {
-                g.drawString(this.font, "§fPlayer Info", c1X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fTarget: " + targetName, c1X + 6, cardTop + 20, 0xAAAAAA, false);
+                g.drawString(this.font, "§fPlayer Info", c1X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fTarget: " + targetName, c1X + 6, cardTop + 20, 0xFFAAAAAA, false);
             } else if (activeTab == 2) {
-                g.drawString(this.font, "§fMute Presets", c1X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fAction", c2X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fHistory", c3X + 6, cardTop + 8, 0xFFFFFF, false);
+                g.drawString(this.font, "§fMute Presets", c1X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fAction", c2X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fHistory", c3X + 6, cardTop + 8, 0xFFFFFFFF, false);
             } else if (activeTab == 3) {
-                g.drawString(this.font, "§fHUD Settings", c1X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fColors", c2X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fGradients", c3X + 6, cardTop + 8, 0xFFFFFF, false);
+                g.drawString(this.font, "§fHUD Settings", c1X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fColors", c2X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fGradients", c3X + 6, cardTop + 8, 0xFFFFFFFF, false);
             } else if (activeTab == 4) {
-                g.drawString(this.font, "§fModules", c1X + 6, cardTop + 8, 0xFFFFFF, false);
-                g.drawString(this.font, "§fUtility", c2X + 6, cardTop + 8, 0xFFFFFF, false);
+                g.drawString(this.font, "§fModules", c1X + 6, cardTop + 8, 0xFFFFFFFF, false);
+                g.drawString(this.font, "§fUtility", c2X + 6, cardTop + 8, 0xFFFFFFFF, false);
             }
 
             super.render(g, mx, my, delta);
@@ -902,9 +902,11 @@ public class TemplateMod implements ModInitializer {
         }
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
-            if (active) drawRoundedCard(g, getX(), getY(), width, height, 0xFF2A2A2A, 0xFF8B5CF6);
-            else if (this.isHovered()) drawRoundedCard(g, getX(), getY(), width, height, 0xFF1F1F1F, 0xFF333333);
-            int color = active ? 0xFFFFFF : (this.isHovered() ? 0xDDDDDD : 0x888888);
+            int bg = active ? 0xFF2A2A2A : (this.isHovered() ? 0xFF1F1F1F : 0xFF141414);
+            int border = active ? 0xFF8B5CF6 : 0xFF262626;
+            drawRoundedCard(g, getX(), getY(), width, height, bg, border);
+            
+            int color = active ? 0xFFFFFFFF : (this.isHovered() ? 0xFFDDDDDD : 0xFF888888);
             g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 8, getY() + (height - 8) / 2, color, false);
         }
     }
@@ -919,14 +921,14 @@ public class TemplateMod implements ModInitializer {
         }
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
-            if (selected) drawRoundedCard(g, getX(), getY(), width, height, 0xFF2E2442, 0xFF8B5CF6);
-            else if (this.isHovered()) drawRoundedCard(g, getX(), getY(), width, height, 0xFF222222, 0xFF333333);
-            else drawRoundedCard(g, getX(), getY(), width, height, 0xFF1A1A1A, 0xFF1A1A1A);
+            int bg = selected ? 0xFF2E2442 : (this.isHovered() ? 0xFF222222 : 0xFF1A1A1A);
+            int border = selected ? 0xFF8B5CF6 : 0xFF262626;
+            drawRoundedCard(g, getX(), getY(), width, height, bg, border);
 
             PlayerFaceRenderer.draw(g, info.getSkin(), getX() + 4, getY() + 3, 14);
             String name = info.getProfile().name();
             if (name.length() > 10) name = name.substring(0, 9) + "..";
-            g.drawString(Minecraft.getInstance().font, "§f" + name, getX() + 22, getY() + 6, 0xFFFFFF, false);
+            g.drawString(Minecraft.getInstance().font, "§f" + name, getX() + 22, getY() + 6, 0xFFFFFFFF, false);
         }
     }
 
@@ -941,7 +943,7 @@ public class TemplateMod implements ModInitializer {
             int bg = this.isHovered() ? 0xFF262626 : 0xFF1A1A1A;
             int border = this.isHovered() ? accentColor : 0xFF262626;
             drawRoundedCard(g, getX(), getY(), width, height, bg, border);
-            g.drawCenteredString(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, 0xFFFFFF);
+            g.drawCenteredString(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, 0xFFFFFFFF);
         }
     }
 
@@ -955,8 +957,11 @@ public class TemplateMod implements ModInitializer {
         }
         @Override
         protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
-            drawRoundedCard(g, getX(), getY(), width, height, this.isHovered() ? 0xFF222222 : 0xFF1A1A1A, 0xFF262626);
-            g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 8, getY() + (height - 8) / 2, 0xDDDDDD, false);
+            int bg = this.isHovered() ? 0xFF222222 : 0xFF1A1A1A;
+            int border = this.isHovered() ? accentColor : 0xFF262626;
+            drawRoundedCard(g, getX(), getY(), width, height, bg, border);
+            
+            g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 8, getY() + (height - 8) / 2, 0xFFDDDDDD, false);
 
             int pillW = 20, pillH = 10;
             int px = getX() + width - pillW - 8;
