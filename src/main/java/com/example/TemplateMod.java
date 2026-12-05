@@ -152,13 +152,11 @@ public class TemplateMod implements ModInitializer {
                 mc.setScreen(new ModActionScreen(preTarget));
             }
 
-            // Авто-сообщение после /ss
             if (ssAutoMsgTicks > 0 && --ssAutoMsgTicks == 0) {
                 mc.player.connection.sendChat("Привет! Ты вызван на проверку, у тебя есть 5 минут отправить мне айди одной из программ: AnyDesk/RuDesktop/Rustdesk. Проверки через дискорд мы не проводим. Неадекватное поведение/Игнорирование влечет за собой бан.");
                 ssAutoMsgTicks = -1;
             }
 
-            // AFK Tracking
             for (Player p : mc.level.players()) {
                 UUID id = p.getUUID();
                 Vec3 pos = p.position();
@@ -169,20 +167,17 @@ public class TemplateMod implements ModInitializer {
                 }
             }
 
-            // Кастомное время
             if (customTime > 0 && mc.level.getLevelData() instanceof ClientLevel.ClientLevelData data) {
                 long ticks = switch (customTime) { case 1 -> 1000L; case 2 -> 13000L; default -> 18000L; };
                 data.setDayTime(ticks);
             }
 
-            // Zoom
             if (zoomKey.isDown() && pulseZoom) {
                 mc.options.fov().set(30);
             } else if (pulseZoom && mc.options.fov().get() == 30) {
-                mc.options.fov().set(70); // Дефолтный FOV
+                mc.options.fov().set(70);
             }
 
-            // Jump Circle
             boolean jumpingNow = mc.options.keyJump.isDown();
             if (jumpingNow && !prevJumping && pulseJumpCircle && mc.player.onGround()) {
                 jumpCircles.add(mc.player.position());
@@ -197,7 +192,6 @@ public class TemplateMod implements ModInitializer {
                 }
             }
 
-            // Auto Eat
             if (pulseAutoEat && mc.player.getFoodData().getFoodLevel() < 18) {
                 if (mc.player.getMainHandItem().has(DataComponents.FOOD)) {
                     mc.options.keyUse.setDown(true);
@@ -343,7 +337,6 @@ public class TemplateMod implements ModInitializer {
         int pulseAlt = getAnimatedPulseColor(1.5f);
         int hudBg = transparentMode ? 0xB80B0B0E : 0xF00B0B0E;
 
-        // Визуалы Pulse
         if (pulseCrosshair) drawPulseCrosshair(graphics, mc);
         if (pulseHitbox) drawPulseHitbox(graphics, mc);
         if (pulseTargetEsp) drawPulseTargetEsp(graphics, mc);
@@ -489,7 +482,7 @@ public class TemplateMod implements ModInitializer {
         double dy = relative.y * Math.cos(Math.toRadians(pitch)) - dz * Math.sin(Math.toRadians(pitch));
         dz = relative.y * Math.sin(Math.toRadians(pitch)) + dz * Math.cos(Math.toRadians(pitch));
 
-        if (dz <= 0.1) return null; // За камерой
+        if (dz <= 0.1) return null; 
 
         double fov = mc.options.fov().get();
         double scale = mc.getWindow().getGuiScaledHeight() / (2.0 * Math.tan(Math.toRadians(fov / 2.0)));
@@ -624,7 +617,7 @@ public class TemplateMod implements ModInitializer {
         } catch (Exception ignored) {}
     }
 
-    // ====== Отрисовка UI (System Style) ======
+    // ====== Отрисовка UI ======
 
     public static void drawCleanBox(GuiGraphics g, int x, int y, int w, int h, int bg, int border) {
         g.fill(x + 1, y, x + w - 1, y + h, bg);
@@ -678,6 +671,11 @@ public class TemplateMod implements ModInitializer {
         @Override
         protected void init() { rebuildAll(); }
 
+        // Отключаем стандартный размытый/серый фон Minecraft
+        @Override
+        public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
+        }
+
         private void rebuildAll() {
             this.clearWidgets();
             int w = 520, h = 300;
@@ -730,7 +728,7 @@ public class TemplateMod implements ModInitializer {
         }
 
         private void rebuildWidgetsLayout(int left, int top) {
-            int accent = 0xFF8B5CF6; // Фиолетовый
+            int accent = 0xFF8B5CF6;
             int sbX = left + 10, sbY = top + 40;
 
             this.addRenderableWidget(new SidebarTabButton(sbX, sbY, 110, 20, "⚔  Combat", activeTab == 0, btn -> { activeTab = 0; rebuildAll(); }));
@@ -821,11 +819,14 @@ public class TemplateMod implements ModInitializer {
 
         @Override
         public void render(GuiGraphics g, int mx, int my, float delta) {
+            // 1. Сначала рисуем наш темный фон (перекрывает игру)
             g.fill(0, 0, this.width, this.height, 0xCC050508);
+            
             int w = 520, h = 300;
             int left = (this.width - w) / 2, top = (this.height - h) / 2;
             int p1 = 0xFF8B5CF6;
 
+            // 2. Рисуем кастомные панели и текст
             drawRoundedCard(g, left, top, w, h, 0xFF141414, 0xFF2A2A2A);
             g.fill(left + 4, top + 4, left + w - 4, top + 32, 0xFF181818);
             g.drawString(this.font, "§7System", left + 16, top + 14, 0xFFFFFF, false);
@@ -864,6 +865,7 @@ public class TemplateMod implements ModInitializer {
                 g.drawString(this.font, "§fUtility", c2X + 6, cardTop + 8, 0xFFFFFF, false);
             }
 
+            // 3. Рисуем виджеты (кнопки) ПОВЕРХ панелей
             super.render(g, mx, my, delta);
         }
 
@@ -894,6 +896,7 @@ public class TemplateMod implements ModInitializer {
     }
 
     // ====== Компоненты UI ======
+    // ВАЖНО: Мы используем renderWidget вместо renderContents, чтобы отключить стандартные серые текстуры кнопок
 
     public static class SidebarTabButton extends Button {
         private final boolean active;
@@ -902,7 +905,7 @@ public class TemplateMod implements ModInitializer {
             this.active = active;
         }
         @Override
-        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             if (active) drawRoundedCard(g, getX(), getY(), width, height, 0xFF2A2A2A, 0xFF8B5CF6);
             else if (this.isHovered()) drawRoundedCard(g, getX(), getY(), width, height, 0xFF1F1F1F, 0xFF333333);
             int color = active ? 0xFFFFFF : (this.isHovered() ? 0xDDDDDD : 0x888888);
@@ -919,7 +922,7 @@ public class TemplateMod implements ModInitializer {
             this.selected = selected;
         }
         @Override
-        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             if (selected) drawRoundedCard(g, getX(), getY(), width, height, 0xFF2E2442, 0xFF8B5CF6);
             else if (this.isHovered()) drawRoundedCard(g, getX(), getY(), width, height, 0xFF222222, 0xFF333333);
             else drawRoundedCard(g, getX(), getY(), width, height, 0xFF1A1A1A, 0xFF1A1A1A);
@@ -938,7 +941,7 @@ public class TemplateMod implements ModInitializer {
             this.accentColor = accentColor;
         }
         @Override
-        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             int bg = this.isHovered() ? 0xFF262626 : 0xFF1A1A1A;
             int border = this.isHovered() ? accentColor : 0xFF262626;
             drawRoundedCard(g, getX(), getY(), width, height, bg, border);
@@ -955,7 +958,7 @@ public class TemplateMod implements ModInitializer {
             this.accentColor = accentColor;
         }
         @Override
-        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             drawRoundedCard(g, getX(), getY(), width, height, this.isHovered() ? 0xFF222222 : 0xFF1A1A1A, 0xFF262626);
             g.drawString(Minecraft.getInstance().font, getMessage(), getX() + 8, getY() + (height - 8) / 2, 0xDDDDDD, false);
 
@@ -978,7 +981,7 @@ public class TemplateMod implements ModInitializer {
             this.selected = selected;
         }
         @Override
-        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             drawRoundedCard(g, getX(), getY(), width, height, color, selected ? 0xFFFFFFFF : 0xFF262626);
             if (this.isHovered() && !selected) g.renderOutline(getX(), getY(), width, height, 0xFF888888);
         }
@@ -997,7 +1000,7 @@ public class TemplateMod implements ModInitializer {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float delta) {
             g.fillGradient(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, color1, color2);
             int border = selected ? 0xFFFFFFFF : (this.isHovered() ? 0xFFAAAAAA : 0xFF262626);
             drawCleanBox(g, getX(), getY(), width, height, 0x00000000, border);
